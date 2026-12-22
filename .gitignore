@@ -1,0 +1,8 @@
+node_modules/
+dist/
+output/
+.env*
+!.env.example
+# Alias files hold real client names. They belong in ~/.config/cc-wrap, never here.
+aliases*.json
+stats*.json

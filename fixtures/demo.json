@@ -1,0 +1,229 @@
+{
+  "schemaVersion": 1,
+  "year": 2026,
+  "period": {
+    "from": "2026-04-03",
+    "to": "2026-12-20"
+  },
+  "detailSince": null,
+  "totals": {
+    "activeDays": 138,
+    "longestStreak": 14,
+    "sessions": 340,
+    "replies": 8556,
+    "outputTokens": 23322000,
+    "inputTokens": 410000,
+    "cacheReadTokens": 3200000000,
+    "cacheWriteTokens": 96000000,
+    "projects": 11,
+    "pullRequests": 18,
+    "commitsWithClaude": 212
+  },
+  "months": [
+    {
+      "month": "2026-04",
+      "activeDays": 9,
+      "replies": 558,
+      "outputTokens": 1521000,
+      "models": [
+        {
+          "name": "Sonnet 4.6",
+          "days": 9,
+          "replies": 558
+        }
+      ],
+      "guests": []
+    },
+    {
+      "month": "2026-05",
+      "activeDays": 14,
+      "replies": 868,
+      "outputTokens": 2366000,
+      "models": [
+        {
+          "name": "Sonnet 4.6",
+          "days": 14,
+          "replies": 868
+        }
+      ],
+      "guests": []
+    },
+    {
+      "month": "2026-06",
+      "activeDays": 18,
+      "replies": 1116,
+      "outputTokens": 3042000,
+      "models": [
+        {
+          "name": "Opus 4.8",
+          "days": 18,
+          "replies": 1116
+        }
+      ],
+      "guests": []
+    },
+    {
+      "month": "2026-07",
+      "activeDays": 21,
+      "replies": 1302,
+      "outputTokens": 3549000,
+      "models": [
+        {
+          "name": "Opus 4.8",
+          "days": 21,
+          "replies": 1302
+        }
+      ],
+      "guests": []
+    },
+    {
+      "month": "2026-08",
+      "activeDays": 11,
+      "replies": 682,
+      "outputTokens": 1859000,
+      "models": [
+        {
+          "name": "Opus 5",
+          "days": 11,
+          "replies": 682
+        }
+      ],
+      "guests": [
+        {
+          "name": "GPT-5.6 Sol",
+          "days": 6,
+          "sources": [
+            "Codex"
+          ]
+        },
+        {
+          "name": "Amazon Ergo",
+          "days": 3,
+          "sources": [
+            "Bedrock"
+          ]
+        }
+      ]
+    },
+    {
+      "month": "2026-09",
+      "activeDays": 24,
+      "replies": 1488,
+      "outputTokens": 4056000,
+      "models": [
+        {
+          "name": "Opus 5",
+          "days": 24,
+          "replies": 1488
+        }
+      ],
+      "guests": []
+    },
+    {
+      "month": "2026-10",
+      "activeDays": 20,
+      "replies": 1240,
+      "outputTokens": 3380000,
+      "models": [
+        {
+          "name": "Opus 5.5",
+          "days": 20,
+          "replies": 1240
+        }
+      ],
+      "guests": []
+    },
+    {
+      "month": "2026-11",
+      "activeDays": 12,
+      "replies": 744,
+      "outputTokens": 2028000,
+      "models": [
+        {
+          "name": "Opus 5.5",
+          "days": 12,
+          "replies": 744
+        }
+      ],
+      "guests": []
+    },
+    {
+      "month": "2026-12",
+      "activeDays": 9,
+      "replies": 558,
+      "outputTokens": 1521000,
+      "models": [
+        {
+          "name": "Opus 5.6",
+          "days": 9,
+          "replies": 558
+        }
+      ],
+      "guests": []
+    }
+  ],
+  "busiestDay": {
+    "date": "2026-09-14",
+    "replies": 310
+  },
+  "hours": [
+    4,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    18,
+    130,
+    520,
+    760,
+    690,
+    410,
+    480,
+    820,
+    910,
+    880,
+    640,
+    300,
+    210,
+    390,
+    410,
+    190,
+    72
+  ],
+  "tools": [
+    {
+      "name": "Bash",
+      "uses": 4100
+    },
+    {
+      "name": "Edit",
+      "uses": 2300
+    },
+    {
+      "name": "Read",
+      "uses": 1900
+    },
+    {
+      "name": "Write",
+      "uses": 700
+    },
+    {
+      "name": "MCP tools",
+      "uses": 350
+    }
+  ],
+  "projects": [
+    {
+      "label": "client-xyz",
+      "days": 61,
+      "replies": 3900
+    },
+    {
+      "label": "Project 1",
+      "days": 40,
+      "replies": 2100
+    }
+  ]
+}
