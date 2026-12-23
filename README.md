@@ -32,6 +32,20 @@ Files and Folders.
 
 If you clone the repository and run `./run.sh` there, it builds the app from the code and writes to `output/`.
 
+### Where your projects can be
+
+Anywhere on your Mac. Claude Code records the folder of every session, so the app looks for your repositories there and
+lists them before it reads any.
+
+- If you moved, renamed or deleted a project, its sessions and tokens still count, but its commits usually don't.
+- A folder without git has no commits to count. Everything else works.
+- Work in a temporary folder such as `/tmp` counts towards sessions and tokens, but not towards projects or commits.
+- If your Claude Code history isn't in `~/.claude`, set `CLAUDE_CONFIG_DIR` to its folder before you run the script.
+
+Docker Desktop can only read folders on its file sharing list, which includes `/Users` and `/Volumes` by default. If you
+see "Mounts denied", add your folder in its settings, under Resources, File sharing. You can also run the script again and
+type that repository's number to leave it out.
+
 ### What it can read
 
 You don't log in to anything. The app counts commits from the repositories on your computer, and the captions come from
