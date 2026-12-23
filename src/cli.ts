@@ -155,7 +155,7 @@ async function main(): Promise<void> {
   };
   for (const scan of scans) for (const reply of scan.replies) cachedProjectFor(reply.cwd);
   const repos = [...new Set([...seen.values()].filter((p) => p?.isRepo).map((p) => p!.path))];
-  const commits = await countCommits(repos, config.myEmails ?? [], (at) => clock(at).day.startsWith(`${year}-`));
+  const commits = await countCommits(repos, config.myEmails ?? [], (at) => clock(at).day.startsWith(`${year}-`), scans.flatMap((s) => s.commitRuns));
 
   const guests: GuestRow[] = [];
   const readers: [string, () => GuestRow[] | Promise<GuestRow[]>][] = values["claude-only"] ? [] : [
@@ -188,7 +188,7 @@ async function main(): Promise<void> {
 
   const t = stats.totals;
   console.log(`${t.activeDays} active days, ${t.sessions} sessions, ${compact(t.outputTokens)} output tokens, ${t.commitsWithClaude ?? "no"} commits, ${t.pullRequests} pull requests, ${t.subagents} sub-agents`);
-  if (commits.others > 0) console.log(`Not counted: ${commits.others} Claude co-authored commits under other email addresses. Add your own to "myEmails" in the alias file.`);
+  if (commits.others > 0) console.log(`Not counted: ${commits.others} Claude co-authored commits by other people. If one of your own email addresses is missing, add it to "myEmails" in the alias file.`);
   if (commits.reposFailed > 0) console.warn(`Could not read ${commits.reposFailed} git repositories.`);
   const badLines = scans.reduce((n, s) => n + s.badLines, 0);
   if (badLines > 0) console.warn(`Skipped ${badLines} unreadable transcript lines.`);

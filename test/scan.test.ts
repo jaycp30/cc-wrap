@@ -40,6 +40,18 @@ test("pull requests come from link records and successful gh commands", async ()
   assert.deepEqual((await scanFile(file)).prs.map((p) => p.url), ["https://github.com/o/r/pull/1", "https://github.com/o/r/pull/2"]);
 });
 
+test("the times when Claude ran git commit are kept, also when a later step failed", async () => {
+  const file = join(temp(), "a.jsonl");
+  const call = (id: string, command: string) => assistant(id, 1, [{ type: "tool_use", id, name: "Bash", input: { command } }]);
+  const later = "2026-06-10T10:00:04Z";
+  const result = (id: string, is_error = false) => ({ type: "user", timestamp: later, message: { content: [{ type: "tool_result", tool_use_id: id, is_error, content: "" }] } });
+  writeFileSync(file, jsonl([
+    call("a", "cd x && git -C . commit -qm y"), result("a"), call("b", "git commit -m y && git push"), result("b", true),
+    call("c", "git status; echo commit"), result("c"),
+  ]));
+  assert.deepEqual((await scanFile(file)).commitRuns, [{ from: ts, to: later }, { from: ts, to: later }]);
+});
+
 test("workers read every file, including subagent folders", async () => {
   const dir = temp();
   mkdirSync(join(dir, "p", "s", "subagents"), { recursive: true });
@@ -83,6 +95,12 @@ test("only my Claude co-authored commits count, and rebased copies count once", 
   commit(`mine, reworded${claude}`, "2026-06-10T10:00:00Z");
   const count = await countCommits([repo, "/no/such/repo"], [], (at) => new Date(at).getUTCFullYear() === 2026);
   assert.deepEqual(count, { mine: 1, others: 1, reposRead: 1, reposFailed: 1 });
+
+  // Without the co-author line, a commit counts only if it was written while Claude ran "git commit".
+  const mine = async (from: string, to: string) => (await countCommits([repo], [], () => true, [{ from: `2026-06-10T${from}Z`, to: `2026-06-10T${to}Z` }])).mine;
+  assert.equal(await mine("10:59:58", "11:00:02"), 3, "the lone commit joins the two co-authored ones");
+  assert.equal(await mine("11:00:05", "11:00:09"), 2, "Claude ran it later");
+  assert.equal(await mine("08:00:00", "14:00:00"), 2, "a call that waited hours for permission only counts at its end");
 });
 
 test("skills count when Claude runs them or the user types them, but commands do not", async () => {

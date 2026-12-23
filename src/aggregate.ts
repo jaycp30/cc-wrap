@@ -123,9 +123,11 @@ interface Ranked { id: string; label: string | null; uses: number }
 
 /** The ten most used. A null label means the name is neither public nor approved by the user. */
 function topTen(input: AggregateInput, calls: Call[], idOf: (name: string) => string | null, publicName: (id: string) => string | null): Ranked[] {
-  const ids = callsInYear(input, calls).map((c) => idOf(c.name)).filter((id) => id !== null);
-  return [...groupBy(ids, (id) => id)]
-    .map(([id, group]) => ({ id, label: input.book.shownName(id) ?? publicName(id), uses: group.length }))
+  const used = callsInYear(input, calls).map((c) => idOf(c.name)).filter((id) => id !== null)
+    .map((id) => ({ id, label: input.book.shownName(id) ?? publicName(id) }));
+  // One product can be set up under several names, so names with the same label count together.
+  return [...groupBy(used, ({ id, label }) => (label === null ? `hidden:${id}` : `shown:${label}`)).values()]
+    .map((group) => ({ ...group[0], uses: group.length }))
     .sort((a, b) => b.uses - a.uses || a.id.localeCompare(b.id))
     .slice(0, 10);
 }

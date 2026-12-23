@@ -101,6 +101,10 @@ test("private skill, MCP and sub-agent names stay hidden until the user shows th
 });
 
 test("a shown name cannot reveal a protected client name", () => {
+  const twice = new AliasBook({ aliases: [], showNames: { "acme-eu": "Acme", "acme-us": "Acme" } });
+  const call = (id: string, server: string) => ({ id, name: `mcp__${server}__run`, ts: "2026-06-10T10:00:00Z" });
+  assert.deepEqual(build({ book: twice, scans: [scan({ replies: [reply()], tools: [call("1", "acme-eu"), call("2", "acme-us"), call("3", "other")] })] }).mcpServers,
+    [{ name: "Acme", uses: 2 }, { name: "Private MCP 1", uses: 1 }], "names with one label are added together");
   assert.throws(() => new AliasBook({ aliases: [{ alias: "client-xyz", names: ["Acme Corp"] }], showNames: { x: "Acme Corp tools" } }), /protected name/);
   assert.throws(() => new AliasBook({ aliases: [], showNames: { x: "<b>x</b>" } }), /not a usable label/);
 });

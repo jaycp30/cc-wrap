@@ -13,6 +13,7 @@ import type { FileScan, Reply } from "./types.ts";
 const SKILL_LOADED = "Base directory for this skill: ";
 // Claude Code's words for a sub-agent that ran but was cut short. Other failures mean it never started.
 const SUBAGENT_CUT_SHORT = "Agent terminated early";
+const GIT_COMMIT = /\bgit\b[^\n;|&]*\bcommit\b/;
 const PR_URL = /https:\/\/[^\s"'\\<>]+\/pull\/\d+/g;
 
 export async function scanFile(path: string): Promise<FileScan> {
@@ -21,14 +22,16 @@ export async function scanFile(path: string): Promise<FileScan> {
   const skills = new Map<string, { id: string; name: string; ts: string }>();
   const subagents = new Map<string, { id: string; name: string; ts: string }>();
   const prs: FileScan["prs"] = [];
+  const commitRuns: FileScan["commitRuns"] = [];
   // Calls whose result still has to be read.
   const prCommands = new Set<string>();
   const launches = new Set<string>();
+  const commitCalls = new Map<string, string>();
   let badLines = 0;
 
   for await (const line of createInterface({ input: createReadStream(path), crlfDelay: Infinity })) {
     // Parsing is the slow part, so skip lines that cannot matter.
-    const mayBeResult = prCommands.size + launches.size > 0 && line.includes('"tool_result"');
+    const mayBeResult = prCommands.size + launches.size + commitCalls.size > 0 && line.includes('"tool_result"');
     if (!line.includes('"assistant"') && !line.includes('"pr-link"') && !line.includes(SKILL_LOADED) && !mayBeResult) continue;
 
     let row: any;
@@ -50,6 +53,12 @@ export async function scanFile(path: string): Promise<FileScan> {
           const folder = block.text.slice(SKILL_LOADED.length).split("\n", 1)[0].trim();
           skills.set(row.uuid, { id: row.uuid, name: basename(folder), ts });
         }
+        const from = block?.type === "tool_result" && commitCalls.get(block.tool_use_id);
+        if (from) {
+          // Failed calls are kept too: "git commit && git push" can commit and then fail.
+          commitRuns.push({ from, to: ts });
+          commitCalls.delete(block.tool_use_id);
+        }
         if (block?.type === "tool_result" && launches.delete(block.tool_use_id) && block.is_error
           && !JSON.stringify(block.content ?? "").includes(SUBAGENT_CUT_SHORT)) subagents.delete(block.tool_use_id);
         if (block?.type !== "tool_result" || !prCommands.delete(block.tool_use_id) || block.is_error) continue;
@@ -66,6 +75,7 @@ export async function scanFile(path: string): Promise<FileScan> {
           subagents.set(block.id, { id: block.id, name: String(block.input?.subagent_type || "general-purpose"), ts });
           launches.add(block.id);
         }
+        if (block.name === "Bash" && GIT_COMMIT.test(String(block.input?.command ?? ""))) commitCalls.set(block.id, ts);
         if (block.name === "Bash" && String(block.input?.command ?? "").includes("gh pr create")) prCommands.add(block.id);
       }
       if (message.model === "<synthetic>") continue;
@@ -82,7 +92,7 @@ export async function scanFile(path: string): Promise<FileScan> {
       replies.set(key, earlier ? mergeReply(earlier, reply) : reply);
     }
   }
-  return { replies: [...replies.values()], tools: [...tools.values()], skills: [...skills.values()], subagents: [...subagents.values()], prs, badLines };
+  return { replies: [...replies.values()], tools: [...tools.values()], skills: [...skills.values()], subagents: [...subagents.values()], prs, commitRuns, badLines };
 }
 
 /** One reply is written as several lines, and copied whole when a session is resumed. */

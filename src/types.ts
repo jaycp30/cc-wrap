@@ -84,6 +84,8 @@ export interface FileScan {
   skills: { id: string; name: string; ts: string }[];
   subagents: { id: string; name: string; ts: string }[];
   prs: { url: string; ts: string }[];
+  /** When Claude ran "git commit", from the call to its result. */
+  commitRuns: { from: string; to: string }[];
   badLines: number;
 }
 

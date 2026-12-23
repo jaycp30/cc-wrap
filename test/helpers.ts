@@ -8,7 +8,7 @@ export const reply = (over: Partial<Reply> = {}): Reply => ({
   cwd: "/work/demo", output: 100, input: 1, cacheRead: 2, cacheWrite: 3, ...over,
 });
 
-export const scan = (over: Partial<FileScan> = {}): FileScan => ({ replies: [], tools: [], skills: [], subagents: [], prs: [], badLines: 0, ...over });
+export const scan = (over: Partial<FileScan> = {}): FileScan => ({ replies: [], tools: [], skills: [], subagents: [], prs: [], commitRuns: [], badLines: 0, ...over });
 
 export const build = (over: Partial<AggregateInput> = {}) => aggregate({
   year: 2026, today: "2026-12-22", scans: [scan({ replies: [reply()] })], summary: [], guests: [], commitsWithClaude: 0,
