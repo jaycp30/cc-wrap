@@ -2,7 +2,7 @@
 
 import type { AliasBook } from "./aliases.ts";
 import { longestStreak, type LocalTime } from "./clock.ts";
-import { modelName, toolName } from "./names.ts";
+import { isAppTool, mcpServerId, modelName, publicMcp, publicSkill, publicSubagent, skillId, toolName } from "./names.ts";
 import type { Project } from "./projects.ts";
 import { mergeReply } from "./scan.ts";
 import type { FileScan, GuestRow, GuestSource, GuestUse, ModelUse, MonthStats, Reply, Stats } from "./types.ts";
@@ -56,7 +56,7 @@ export function mergeScans(scans: FileScan[]): Reply[] {
 
 export function aggregate(input: AggregateInput): Stats {
   const { year, clock } = input;
-  const inYear = (day: string) => day.startsWith(`${year}-`) && day <= input.today;
+  const inYear = yearFilter(input);
 
   const replies = mergeScans(input.scans).map((r) => ({ ...r, ...clock(r.ts) })).filter((r) => inYear(r.day));
   const detailDays = new Set(replies.map((r) => r.day));
@@ -74,7 +74,7 @@ export function aggregate(input: AggregateInput): Stats {
   for (const r of replies) hours[r.hour]++;
 
   const tools = new Map(input.scans.flatMap((s) => s.tools).map((t) => [t.id, t]));
-  const toolGroups = groupBy([...tools.values()].filter((t) => inYear(clock(t.ts).day)), (t) => toolName(t.name));
+  const toolGroups = groupBy([...tools.values()].filter((t) => !isAppTool(t.name) && inYear(clock(t.ts).day)), (t) => toolName(t.name));
 
   const prs = new Set(input.scans.flatMap((s) => s.prs).filter((p) => inYear(clock(p.ts).day)).map((p) => p.url));
   const { projects, count: projectCount } = labelProjects(replies, input);
@@ -95,14 +95,54 @@ export function aggregate(input: AggregateInput): Stats {
       cacheWriteTokens: sum(replies, (r) => r.cacheWrite),
       projects: projectCount,
       pullRequests: prs.size,
+      subagents: callsInYear(input, input.scans.flatMap((s) => s.subagents)).length,
       commitsWithClaude: input.commitsWithClaude,
     },
     months: monthStats(replies, summary, input.guests.filter((g) => inYear(g.day)), activeDays),
     busiestDay: busiest ? { date: busiest[0], replies: busiest[1].length } : null,
     hours,
     tools: [...toolGroups].map(([name, uses]) => ({ name, uses: uses.length })).sort((a, b) => b.uses - a.uses).slice(0, 8),
+    skills: labelled(topSkills(input), "Private skill"),
+    mcpServers: labelled(topMcpServers(input), "Private MCP"),
+    subagents: labelled(topSubagents(input), "Private sub-agent"),
     projects: projects.slice(0, 5),
   };
+}
+
+const yearFilter = ({ year, today }: AggregateInput) => (day: string) => day.startsWith(`${year}-`) && day <= today;
+
+interface Call { id: string; name: string; ts: string }
+
+/** Resumed sessions copy earlier calls, so each call id counts once. */
+function callsInYear(input: AggregateInput, calls: Call[]): Call[] {
+  const inYear = yearFilter(input);
+  return [...new Map(calls.map((c) => [c.id, c])).values()].filter((c) => inYear(input.clock(c.ts).day));
+}
+
+interface Ranked { id: string; label: string | null; uses: number }
+
+/** The ten most used. A null label means the name is neither public nor approved by the user. */
+function topTen(input: AggregateInput, calls: Call[], idOf: (name: string) => string | null, publicName: (id: string) => string | null): Ranked[] {
+  const ids = callsInYear(input, calls).map((c) => idOf(c.name)).filter((id) => id !== null);
+  return [...groupBy(ids, (id) => id)]
+    .map(([id, group]) => ({ id, label: input.book.shownName(id) ?? publicName(id), uses: group.length }))
+    .sort((a, b) => b.uses - a.uses || a.id.localeCompare(b.id))
+    .slice(0, 10);
+}
+
+const topSkills = (input: AggregateInput) => topTen(input, input.scans.flatMap((s) => s.skills), skillId, publicSkill);
+const topMcpServers = (input: AggregateInput) => topTen(input, input.scans.flatMap((s) => s.tools), mcpServerId, publicMcp);
+const topSubagents = (input: AggregateInput) => topTen(input, input.scans.flatMap((s) => s.subagents), skillId, publicSubagent);
+
+function labelled(ranked: Ranked[], fallback: string): { name: string; uses: number }[] {
+  let hidden = 0;
+  return ranked.map(({ label, uses }) => ({ name: label ?? `${fallback} ${++hidden}`, uses }));
+}
+
+/** Real names behind the "Private" labels. For the user's own terminal only, never for an export. */
+export function hiddenNames(input: AggregateInput): { skills: string[]; mcpServers: string[]; subagents: string[] } {
+  const hidden = (ranked: Ranked[]) => ranked.filter((r) => r.label === null).map((r) => r.id);
+  return { skills: hidden(topSkills(input)), mcpServers: hidden(topMcpServers(input)), subagents: hidden(topSubagents(input)) };
 }
 
 type DatedReply = Reply & LocalTime;

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { aggregate, type SummaryDay } from "./aggregate.ts";
+import { aggregate, hiddenNames, type AggregateInput, type SummaryDay } from "./aggregate.ts";
 import { AliasBook, assertNoLeaks, assertStatsSafe, DEFAULT_ALIAS_PATH, loadAliasConfig } from "./aliases.ts";
 import { compact, renderCardSvg, svgToPng } from "./card.ts";
 import { localClock } from "./clock.ts";
@@ -110,24 +110,30 @@ async function main(): Promise<void> {
     }
   }
 
-  const stats = aggregate({
+  const input: AggregateInput = {
     year, today, scans, guests, clock, book,
     summary: readSummary(join(claudeDir, "stats-cache.json")),
     commitsWithClaude: commits.reposRead > 0 ? commits.mine : null,
     projectFor: cachedProjectFor,
-  });
+  };
+  const stats = aggregate(input);
   assertStatsSafe(stats, book);
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "stats.json"), `${JSON.stringify(stats, null, 2)}\n`);
   writeCard(stats, out, book);
 
   const t = stats.totals;
-  console.log(`${t.activeDays} active days, ${t.sessions} sessions, ${compact(t.outputTokens)} output tokens, ${t.commitsWithClaude ?? "no"} commits, ${t.pullRequests} pull requests`);
+  console.log(`${t.activeDays} active days, ${t.sessions} sessions, ${compact(t.outputTokens)} output tokens, ${t.commitsWithClaude ?? "no"} commits, ${t.pullRequests} pull requests, ${t.subagents} sub-agents`);
   if (commits.others > 0) console.log(`Not counted: ${commits.others} Claude co-authored commits under other email addresses. Add your own to "myEmails" in the alias file.`);
   if (commits.reposFailed > 0) console.warn(`Could not read ${commits.reposFailed} git repositories.`);
   const badLines = scans.reduce((n, s) => n + s.badLines, 0);
   if (badLines > 0) console.warn(`Skipped ${badLines} unreadable transcript lines.`);
   if (config.aliases.length === 0) console.log(`No aliases are set, so projects appear as "Project 1", "Project 2" and so on.`);
+  const { skills, mcpServers, subagents } = hiddenNames(input);
+  if (skills.length > 0) console.log(`Shown as "Private skill": ${skills.join(", ")}`);
+  if (mcpServers.length > 0) console.log(`Shown as "Private MCP": ${mcpServers.join(", ")}`);
+  if (subagents.length > 0) console.log(`Shown as "Private sub-agent": ${subagents.join(", ")}`);
+  if (skills.length + mcpServers.length + subagents.length > 0) console.log(`To show a name, add it to "showNames" in ${resolve(values.aliases)}`);
   console.log(`Saved stats.json and card.png in ${out}`);
 }
 

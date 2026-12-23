@@ -4,6 +4,7 @@ import { AliasBook, assertNoLeaks, assertStatsSafe, findLeaks, loadAliasConfig }
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { hiddenNames } from "../src/aggregate.ts";
 import { build, reply, scan } from "./helpers.ts";
 
 const book = new AliasBook({ aliases: [
@@ -79,4 +80,27 @@ test("unexpected text in the stats is refused, without repeating it", () => {
   const stats = build();
   stats.projects[0].label = "Unlisted Client Ltd";
   assert.throws(() => assertStatsSafe(stats, book), (e: Error) => /unexpected text at stats.projects\[0\].label/.test(e.message) && !e.message.includes("Unlisted"));
+});
+
+test("private skill, MCP and sub-agent names stay hidden until the user shows them", () => {
+  const ts = "2026-06-10T10:00:00Z";
+  const scans = [scan({
+    replies: [reply()],
+    skills: [{ id: "1", name: "unmapped-client-invoices", ts }, { id: "2", name: "my-skill", ts }],
+    subagents: [{ id: "6", name: "unmapped-client-deployer", ts }, { id: "7", name: "my-agent", ts }, { id: "8", name: "Explore", ts }],
+    tools: [{ id: "3", name: "mcp__unmapped-client__query", ts }, { id: "4", name: "mcp__0034cc1c-9860__make", ts }, { id: "5", name: "mcp__github__get", ts }],
+  })];
+  const own = new AliasBook({ aliases: [], showNames: { "my-skill": "my-skill", "my-agent": "my-agent", "0034cc1c-9860": "Video Maker" } });
+  const stats = build({ book: own, scans });
+  assertStatsSafe(stats, own);
+  assert.doesNotMatch(JSON.stringify(stats), /unmapped|0034cc1c/);
+  assert.deepEqual(stats.skills.map((s) => s.name).sort(), ["Private skill 1", "my-skill"]);
+  assert.deepEqual(stats.mcpServers.map((s) => s.name).sort(), ["GitHub", "Private MCP 1", "Video Maker"]);
+  assert.deepEqual(stats.subagents.map((s) => s.name).sort(), ["Explore", "Private sub-agent 1", "my-agent"]);
+  assert.throws(() => assertStatsSafe(stats, book), /unexpected text/, "a label is only allowed if the user listed it");
+});
+
+test("a shown name cannot reveal a protected client name", () => {
+  assert.throws(() => new AliasBook({ aliases: [{ alias: "client-xyz", names: ["Acme Corp"] }], showNames: { x: "Acme Corp tools" } }), /protected name/);
+  assert.throws(() => new AliasBook({ aliases: [], showNames: { x: "<b>x</b>" } }), /not a usable label/);
 });

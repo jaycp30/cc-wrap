@@ -85,3 +85,35 @@ test("streaks cross month ends and ignore repeats", () => {
   assert.equal(longestStreak(["2026-02-27", "2026-02-28", "2026-03-01", "2026-03-01", "2026-03-04"]), 3);
   assert.equal(longestStreak([]), 0);
 });
+
+const call = (id: string, name: string, ts = "2026-06-10T10:00:00Z") => ({ id, name, ts });
+
+test("skills: plugin copies merge, resumed calls count once, other years are left out", () => {
+  const skills = [call("1", "docx"), call("2", "anthropic-skills:docx"), call("3", "pdf"), call("4", "pdf", "2025-06-10T10:00:00Z")];
+  const stats = build({ scans: [scan({ replies: [reply()], skills }), scan({ skills: [call("1", "docx")] })] });
+  assert.deepEqual(stats.skills, [{ name: "docx", uses: 2 }, { name: "pdf", uses: 1 }]);
+});
+
+test("skills and MCP servers stop at ten, most used first", () => {
+  const skills = Array.from({ length: 12 }, (_, i) => Array.from({ length: i + 1 }, (_, k) => call(`${i}-${k}`, `own-${i}`))).flat();
+  const stats = build({ scans: [scan({ replies: [reply()], skills })] });
+  assert.deepEqual(stats.skills.map((s) => s.uses), [12, 11, 10, 9, 8, 7, 6, 5, 4, 3]);
+  assert.equal(stats.skills[0].name, "Private skill 1");
+  assert.deepEqual(stats.mcpServers, []);
+});
+
+test("the app's own tools are left out of both the tool and the MCP counts", () => {
+  const tools = [call("1", "Bash"), call("2", "mcp__ccd_turn__update_plan"), call("3", "mcp__github__get")];
+  const stats = build({ scans: [scan({ replies: [reply()], tools })] });
+  assert.deepEqual(stats.tools, [{ name: "Bash", uses: 1 }, { name: "MCP tools", uses: 1 }]);
+  assert.deepEqual(stats.mcpServers, [{ name: "GitHub", uses: 1 }]);
+});
+
+test("sub-agents: the total covers every kind, and resumed copies and other years are left out", () => {
+  const kinds = Array.from({ length: 12 }, (_, i) => call(`k${i}`, `own-${i}`));
+  const subagents = [...kinds, call("1", "Explore"), call("2", "plugin:Explore"), call("3", "Plan", "2025-06-10T10:00:00Z")];
+  const stats = build({ scans: [scan({ replies: [reply()], subagents }), scan({ subagents: [call("1", "Explore")] })] });
+  assert.equal(stats.totals.subagents, 14);
+  assert.equal(stats.subagents.length, 10);
+  assert.deepEqual(stats.subagents[0], { name: "Explore", uses: 2 });
+});

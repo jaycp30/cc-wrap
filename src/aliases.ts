@@ -24,6 +24,8 @@ export interface AliasConfig {
   aliases: AliasEntry[];
   /** Extra git author emails that are yours, besides the ones in your git config. */
   myEmails?: string[];
+  /** Skills, MCP servers and sub-agents you agree to show, as real name to label. Others appear as "Private skill 1". */
+  showNames?: Record<string, string>;
 }
 
 export interface Term {
@@ -67,6 +69,7 @@ export function assertNoLeaks(what: string, text: string, terms: Term[]): void {
 export class AliasBook {
   readonly terms: Term[];
   readonly labels: Set<string>;
+  private readonly shown: Map<string, string>;
   private readonly rules: { alias: string; folders: string[]; terms: Term[] }[];
 
   constructor(config: AliasConfig) {
@@ -80,8 +83,17 @@ export class AliasBook {
     });
     // An entry that maps a name to itself is the user choosing to show it, so it is not protected.
     this.terms = this.rules.flatMap((r) => r.terms.filter((t) => t.text !== r.alias));
-    this.labels = new Set(this.rules.map((r) => r.alias));
+    this.shown = new Map(Object.entries(config.showNames ?? {}));
+    for (const label of this.shown.values()) {
+      if (typeof label !== "string" || !LABEL.test(label)) throw new Error(`"${label}" in "showNames" is not a usable label. Use up to 40 letters, digits, spaces, dots or dashes.`);
+    }
+    this.labels = new Set([...this.rules.map((r) => r.alias), ...this.shown.values()]);
     for (const label of this.labels) assertNoLeaks(`the alias "${label}"`, label, this.terms);
+  }
+
+  /** The label the user chose for a skill, MCP server or sub-agent, or null if they have not agreed to show it. */
+  shownName(id: string): string | null {
+    return this.shown.get(id) ?? null;
   }
 
   /** The alias for a project folder, or null if nothing matches. The most specific folder wins. */
@@ -107,7 +119,7 @@ export function assertStatsSafe(stats: Stats, book: AliasBook): void {
   const visit = (value: unknown, path: string): void => {
     if (typeof value === "string") {
       const ok = DATE_OR_MONTH.test(value) || SOURCES.has(value) || isKnownName(value)
-        || /^Project \d+$/.test(value) || book.labels.has(value);
+        || /^(Project|Private skill|Private MCP|Private sub-agent) \d+$/.test(value) || book.labels.has(value);
       // The value is left out of the message on purpose: it may be the name we are protecting.
       if (!ok) throw new Error(`Export stopped: unexpected text at ${path} in the stats.`);
     } else if (Array.isArray(value)) {

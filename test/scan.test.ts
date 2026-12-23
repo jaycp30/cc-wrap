@@ -84,3 +84,29 @@ test("only my Claude co-authored commits count, and rebased copies count once", 
   const count = await countCommits([repo, "/no/such/repo"], [], (at) => new Date(at).getUTCFullYear() === 2026);
   assert.deepEqual(count, { mine: 1, others: 1, reposRead: 1, reposFailed: 1 });
 });
+
+test("skills count when Claude runs them or the user types them, but commands do not", async () => {
+  const file = join(temp(), "a.jsonl");
+  const user = (uuid: string, text: string, extra = {}) => ({ type: "user", uuid, timestamp: ts, message: { content: [{ type: "text", text }] }, ...extra });
+  const loaded = (name: string) => `Base directory for this skill: /home/me/.claude/skills/${name}\n\n# Title`;
+  writeFileSync(file, jsonl([
+    assistant("m1", 1, [{ type: "tool_use", id: "t1", name: "Skill", input: { skill: "docx" } }]),
+    user("u1", loaded("docx"), { sourceToolUseID: "t1" }),
+    user("u2", "<command-name>/pdf</command-name>"), user("u3", loaded("pdf")),
+    user("u4", "<command-name>/model</command-name>"),
+    user("u5", `Someone quoted "${loaded("xlsx")}"`),
+  ]));
+  assert.deepEqual((await scanFile(file)).skills.map((s) => s.name), ["docx", "pdf"]);
+});
+
+test("sub-agents count once they have started, even if they were cut short", async () => {
+  const file = join(temp(), "a.jsonl");
+  const launch = (id: string, name: string, input: object) => assistant(id, 1, [{ type: "tool_use", id, name, input }]);
+  const failed = (id: string, content: unknown) => ({ type: "user", timestamp: ts, message: { content: [{ type: "tool_result", tool_use_id: id, is_error: true, content }] } });
+  writeFileSync(file, jsonl([
+    launch("a", "Agent", { subagent_type: "Explore" }), launch("b", "Agent", {}), launch("c", "Task", { subagent_type: "Plan" }),
+    launch("d", "Agent", { subagent_type: "missing" }), failed("d", "Agent type 'missing' not found."),
+    launch("e", "Agent", { subagent_type: "fork" }), failed("e", [{ type: "text", text: "Agent terminated early due to an API error" }]),
+  ]));
+  assert.deepEqual((await scanFile(file)).subagents.map((s) => s.name), ["Explore", "general-purpose", "Plan", "fork"]);
+});

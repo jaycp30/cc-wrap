@@ -17,6 +17,7 @@
     "cacheWriteTokens": 96000000,
     "projects": 11,
     "pullRequests": 18,
+    "subagents": 96,
     "commitsWithClaude": 212
   },
   "months": [
@@ -117,7 +118,22 @@
           "replies": 1488
         }
       ],
-      "guests": []
+      "guests": [
+        {
+          "name": "GPT-5.6 Sol",
+          "days": 4,
+          "sources": [
+            "Codex"
+          ]
+        },
+        {
+          "name": "Kimi K2.5",
+          "days": 3,
+          "sources": [
+            "Bedrock"
+          ]
+        }
+      ]
     },
     {
       "month": "2026-10",
@@ -131,7 +147,29 @@
           "replies": 1240
         }
       ],
-      "guests": []
+      "guests": [
+        {
+          "name": "GPT-5.6 Sol",
+          "days": 8,
+          "sources": [
+            "Codex"
+          ]
+        },
+        {
+          "name": "DeepSeek V3.2",
+          "days": 3,
+          "sources": [
+            "opencode"
+          ]
+        },
+        {
+          "name": "Kimi K2.5",
+          "days": 1,
+          "sources": [
+            "Bedrock"
+          ]
+        }
+      ]
     },
     {
       "month": "2026-11",
@@ -145,7 +183,22 @@
           "replies": 744
         }
       ],
-      "guests": []
+      "guests": [
+        {
+          "name": "Amazon Ergo",
+          "days": 2,
+          "sources": [
+            "Bedrock"
+          ]
+        },
+        {
+          "name": "Nova Pro",
+          "days": 2,
+          "sources": [
+            "Bedrock"
+          ]
+        }
+      ]
     },
     {
       "month": "2026-12",
@@ -175,20 +228,20 @@
     0,
     2,
     18,
-    130,
-    520,
-    760,
-    690,
-    410,
-    480,
+    180,
+    600,
     820,
-    910,
-    880,
-    640,
-    300,
-    210,
-    390,
-    410,
+    750,
+    450,
+    550,
+    890,
+    1020,
+    950,
+    700,
+    320,
+    220,
+    400,
+    420,
     190,
     72
   ],
@@ -212,6 +265,112 @@
     {
       "name": "MCP tools",
       "uses": 350
+    }
+  ],
+  "skills": [
+    {
+      "name": "docx",
+      "uses": 64
+    },
+    {
+      "name": "pdf",
+      "uses": 51
+    },
+    {
+      "name": "frontend-design",
+      "uses": 38
+    },
+    {
+      "name": "Private skill 1",
+      "uses": 30
+    },
+    {
+      "name": "xlsx",
+      "uses": 22
+    },
+    {
+      "name": "claude-api",
+      "uses": 17
+    },
+    {
+      "name": "code-review",
+      "uses": 12
+    },
+    {
+      "name": "Private skill 2",
+      "uses": 9
+    },
+    {
+      "name": "webapp-testing",
+      "uses": 6
+    },
+    {
+      "name": "skill-creator",
+      "uses": 3
+    }
+  ],
+  "mcpServers": [
+    {
+      "name": "GitHub",
+      "uses": 118
+    },
+    {
+      "name": "Context7",
+      "uses": 84
+    },
+    {
+      "name": "Playwright",
+      "uses": 61
+    },
+    {
+      "name": "Private MCP 1",
+      "uses": 33
+    },
+    {
+      "name": "Figma",
+      "uses": 21
+    },
+    {
+      "name": "AWS API",
+      "uses": 14
+    },
+    {
+      "name": "Linear",
+      "uses": 9
+    },
+    {
+      "name": "Slack",
+      "uses": 5
+    },
+    {
+      "name": "Sentry",
+      "uses": 3
+    },
+    {
+      "name": "Notion",
+      "uses": 2
+    }
+  ],
+  "subagents": [
+    {
+      "name": "general-purpose",
+      "uses": 41
+    },
+    {
+      "name": "Explore",
+      "uses": 27
+    },
+    {
+      "name": "Plan",
+      "uses": 14
+    },
+    {
+      "name": "Private sub-agent 1",
+      "uses": 9
+    },
+    {
+      "name": "claude-code-guide",
+      "uses": 5
     }
   ],
   "projects": [

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isKnownName, modelName, toolName } from "../src/names.ts";
+import { isKnownName, mcpServerId, modelName, publicMcp, publicSkill, skillId, toolName } from "../src/names.ts";
 
 const cases: [string, string | null][] = [
   ["claude-opus-5-6", "Opus 5.6"], ["claude-opus-5.5", "Opus 5.5"], ["claude-opus-5", "Opus 5"],
@@ -25,4 +25,18 @@ test("only built-in tool names are shown", () => {
   assert.equal(toolName("mcp__client__query"), "MCP tools");
   assert.equal(toolName("ClientTool"), "Custom tools");
   assert.equal(isKnownName("Bash for Acme"), false);
+});
+
+test("MCP servers are found inside tool names, and the app's own are left out", () => {
+  assert.equal(mcpServerId("mcp__context7__query-docs"), "context7");
+  assert.equal(mcpServerId("mcp__plugin_pdf-viewer_pdf__open"), "pdf");
+  for (const own of ["Bash", "mcp__ccd_turn__update_plan", "mcp__Claude_Browser__navigate", "mcp__terminal__read_terminal"]) assert.equal(mcpServerId(own), null);
+});
+
+test("only public skill and MCP names are shown without asking", () => {
+  assert.equal(publicSkill(skillId("anthropic-skills:docx")), "docx");
+  assert.equal(publicSkill("acme-invoices"), null);
+  assert.equal(publicMcp("AWS_API_MCP_Server"), "AWS API");
+  for (const id of ["acme-crm", "constructor"]) assert.equal(publicMcp(id), null);
+  assert.ok(isKnownName("docx") && isKnownName("GitHub") && !isKnownName("acme-crm"));
 });

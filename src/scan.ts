@@ -4,24 +4,32 @@
 import { createReadStream } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { availableParallelism } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { createInterface } from "node:readline";
 import { Worker } from "node:worker_threads";
 import type { FileScan, Reply } from "./types.ts";
 
+// Claude Code writes this line when a skill loads. Commands such as /model never produce it.
+const SKILL_LOADED = "Base directory for this skill: ";
+// Claude Code's words for a sub-agent that ran but was cut short. Other failures mean it never started.
+const SUBAGENT_CUT_SHORT = "Agent terminated early";
 const PR_URL = /https:\/\/[^\s"'\\<>]+\/pull\/\d+/g;
 
 export async function scanFile(path: string): Promise<FileScan> {
   const replies = new Map<string, Reply>();
   const tools = new Map<string, { id: string; name: string; ts: string }>();
+  const skills = new Map<string, { id: string; name: string; ts: string }>();
+  const subagents = new Map<string, { id: string; name: string; ts: string }>();
   const prs: FileScan["prs"] = [];
+  // Calls whose result still has to be read.
   const prCommands = new Set<string>();
+  const launches = new Set<string>();
   let badLines = 0;
 
   for await (const line of createInterface({ input: createReadStream(path), crlfDelay: Infinity })) {
     // Parsing is the slow part, so skip lines that cannot matter.
-    const mayBePrResult = prCommands.size > 0 && line.includes('"tool_result"');
-    if (!line.includes('"assistant"') && !line.includes('"pr-link"') && !mayBePrResult) continue;
+    const mayBeResult = prCommands.size + launches.size > 0 && line.includes('"tool_result"');
+    if (!line.includes('"assistant"') && !line.includes('"pr-link"') && !line.includes(SKILL_LOADED) && !mayBeResult) continue;
 
     let row: any;
     try {
@@ -37,6 +45,13 @@ export async function scanFile(path: string): Promise<FileScan> {
       prs.push({ url: row.prUrl, ts });
     } else if (row.type === "user" && Array.isArray(row.message?.content)) {
       for (const block of row.message.content) {
+        // Skills that Claude started have a sourceToolUseID and are counted from the Skill call below.
+        if (block?.type === "text" && !row.sourceToolUseID && String(block.text).startsWith(SKILL_LOADED)) {
+          const folder = block.text.slice(SKILL_LOADED.length).split("\n", 1)[0].trim();
+          skills.set(row.uuid, { id: row.uuid, name: basename(folder), ts });
+        }
+        if (block?.type === "tool_result" && launches.delete(block.tool_use_id) && block.is_error
+          && !JSON.stringify(block.content ?? "").includes(SUBAGENT_CUT_SHORT)) subagents.delete(block.tool_use_id);
         if (block?.type !== "tool_result" || !prCommands.delete(block.tool_use_id) || block.is_error) continue;
         for (const url of JSON.stringify(block.content ?? "").match(PR_URL) ?? []) prs.push({ url, ts });
       }
@@ -45,6 +60,12 @@ export async function scanFile(path: string): Promise<FileScan> {
       for (const block of Array.isArray(message.content) ? message.content : []) {
         if (block?.type !== "tool_use" || typeof block.name !== "string") continue;
         tools.set(block.id, { id: block.id, name: block.name, ts });
+        if (block.name === "Skill" && typeof block.input?.skill === "string") skills.set(block.id, { id: block.id, name: block.input.skill, ts });
+        // "Task" is the older name of the Agent tool. Leaving the kind out starts a general-purpose one.
+        if (block.name === "Agent" || block.name === "Task") {
+          subagents.set(block.id, { id: block.id, name: String(block.input?.subagent_type || "general-purpose"), ts });
+          launches.add(block.id);
+        }
         if (block.name === "Bash" && String(block.input?.command ?? "").includes("gh pr create")) prCommands.add(block.id);
       }
       if (message.model === "<synthetic>") continue;
@@ -61,7 +82,7 @@ export async function scanFile(path: string): Promise<FileScan> {
       replies.set(key, earlier ? mergeReply(earlier, reply) : reply);
     }
   }
-  return { replies: [...replies.values()], tools: [...tools.values()], prs, badLines };
+  return { replies: [...replies.values()], tools: [...tools.values()], skills: [...skills.values()], subagents: [...subagents.values()], prs, badLines };
 }
 
 /** One reply is written as several lines, and copied whole when a session is resumed. */

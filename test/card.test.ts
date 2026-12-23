@@ -20,7 +20,7 @@ Object.assign(extreme.totals, { activeDays: 365, longestStreak: 365, sessions: 1
 const names = ["GPT-5.1 Codex Max", "Sonnet 4.6", "Opus 4.8", "Fable 5.1", "Haiku 4.5", "Mythos 5.2"];
 extreme.months = Array.from({ length: 12 }, (_, i) => month(i + 1, 31, names[i % 6], ["GPT-5.1 Codex Max", "DeepSeek V3.2", "MiniMax M2.5", "Nova 2 Lite"]));
 
-const light = build({ scans: [{ replies: [reply({ output: 420 })], tools: [], prs: [], badLines: 0 }] });
+const light = build({ scans: [{ replies: [reply({ output: 420 })], tools: [], skills: [], subagents: [], prs: [], badLines: 0 }] });
 
 mkdirSync("output/test-cards", { recursive: true });
 for (const [name, stats] of Object.entries({ light, typical, extreme })) {

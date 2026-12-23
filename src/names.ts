@@ -58,9 +58,52 @@ export function toolName(raw: string): string {
   return BUILT_IN_TOOLS.has(raw) ? raw : CUSTOM_TOOLS;
 }
 
-/** True if the text is exactly something modelName or toolName could have produced. */
+// Skills published by Anthropic or shipped with Claude Code. Any other name stays private until the user
+// shows it, because people name their own skills after clients and internal systems.
+const PUBLIC_SKILLS = new Set([
+  "algorithmic-art", "artifact-design", "brand-guidelines", "canvas-design", "claude-api", "code-review", "dataviz",
+  "doc-coauthoring", "docx", "frontend-design", "init", "internal-comms", "loop", "mcp-builder", "pdf", "pptx",
+  "schedule", "security-review", "simplify", "skill-creator", "slack-gif-creator", "theme-factory", "update-config",
+  "web-artifacts-builder", "webapp-testing", "xlsx",
+]);
+
+// Widely used public MCP servers. The key is the server name as people usually configure it.
+const PUBLIC_MCP: Record<string, string> = {
+  asana: "Asana", atlassian: "Atlassian", aws_api_mcp_server: "AWS API", "chrome-devtools": "Chrome DevTools", codex: "Codex",
+  context7: "Context7", drawio: "draw.io", figma: "Figma", filesystem: "Filesystem", github: "GitHub", gitlab: "GitLab",
+  linear: "Linear", memory: "Memory", notion: "Notion", playwright: "Playwright", puppeteer: "Puppeteer", sentry: "Sentry",
+  shadcn: "shadcn", slack: "Slack", stripe: "Stripe", supabase: "Supabase", vercel: "Vercel",
+};
+
+// Sub-agents that ship with Claude Code. Any other kind was written by the user or came from a plugin.
+const PUBLIC_SUBAGENTS = new Set([
+  "claude", "claude-code-guide", "Explore", "fork", "general-purpose", "Plan", "statusline-setup", "web-fetch",
+]);
+
+// Servers that Claude's own apps start by themselves, for things like task lists. Nobody chose to use them.
+const APP_MCP = /^(ccd_|claude[-_]|terminal$|scheduled-tasks$|mcp-registry$|visualize$|computer-use$|remote-devices$|ide$)/i;
+
+/** "plugin:skill" and "skill" are the same skill. Sub-agents are named the same way. */
+export const skillId = (raw: string) => raw.split(":").at(-1)!;
+
+export const isAppTool = (toolName: string) => toolName.startsWith("mcp__") && mcpServerId(toolName) === null;
+
+/** The server part of "mcp__server__tool", or null if this is not a server the user chose. */
+export function mcpServerId(toolName: string): string | null {
+  if (!toolName.startsWith("mcp__")) return null;
+  const server = toolName.slice("mcp__".length).split("__")[0].replace(/^plugin_[^_]+_/, "");
+  return server === "" || APP_MCP.test(server) ? null : server;
+}
+
+/** Names safe to show without asking, or null. */
+export const publicSkill = (id: string) => (PUBLIC_SKILLS.has(id) ? id : null);
+export const publicSubagent = (id: string) => (PUBLIC_SUBAGENTS.has(id) ? id : null);
+export const publicMcp = (id: string) => (Object.hasOwn(PUBLIC_MCP, id.toLowerCase()) ? PUBLIC_MCP[id.toLowerCase()] : null);
+
+/** True if the text is exactly something the functions above could have produced. */
 export function isKnownName(text: string): boolean {
   if (text === OTHER_MODEL || text === MCP_TOOLS || text === CUSTOM_TOOLS || BUILT_IN_TOOLS.has(text)) return true;
+  if (PUBLIC_SKILLS.has(text) || PUBLIC_SUBAGENTS.has(text) || Object.values(PUBLIC_MCP).includes(text)) return true;
   return /^(Opus|Sonnet|Haiku|Fable|Mythos) \d{1,2}(\.\d{1,2})?$/.test(text)
     || /^GPT-(OSS \d+B|\d+(\.\d+)?( (Sol|Terra|Luna|Codex|Mini|Nano|Max|Pro))*)$/.test(text)
     || /^o\d( mini| pro)?$/.test(text)

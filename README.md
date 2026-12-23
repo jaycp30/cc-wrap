@@ -72,14 +72,19 @@ create `~/.config/cc-wrap/aliases.json`:
 - `names`: if one appears in anything about to be exported, the export stops.
 - `caseSensitive`: set to `true` for a name that is also an ordinary word.
 - `myEmails`: other git addresses you commit with.
+- `showNames`: skills, MCP servers and sub-agents you agree to show, as `"real name": "label"`.
+
+Well-known public skills and MCP servers, such as `docx` and GitHub, are shown by name, and so are the sub-agents
+built into Claude Code. Any other appears as "Private skill 1", "Private MCP 1" or "Private sub-agent 1", because
+those names often mention a client. After each run, the app lists the hidden names in your terminal so you can decide.
 
 Keep this file out of any repository, because it holds the real names.
 
 ## What leaves your computer
 
-Nothing by default. `stats.json` holds only numbers, dates, public model and tool names, and your
-aliases. With `--bedrock-region`, the app asks your own AWS account for call counts. That uses the
-AWS CLI and your login, and CloudWatch may charge a small amount.
+Nothing by default. `stats.json` holds only numbers, dates, names of public models, tools, skills,
+MCP servers and sub-agents, your aliases, and any names you chose to show. With `--bedrock-region`, the app asks
+your own AWS account for call counts. That uses the AWS CLI and your login, and CloudWatch may charge a small amount.
 
 ## Where the numbers come from
 
