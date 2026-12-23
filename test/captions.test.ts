@@ -52,7 +52,6 @@ test("captions written for other stats are refused, because their numbers would 
   assert.throws(() => checkLines(saved, [slot], { ...facts, commits: "240 commits" }, terms), /different stats/);
 });
 
-// Stands in for the real command: it answers with whatever the test wants.
 const fakeClaude = (script: string) => {
   const path = join(mkdtempSync(join(tmpdir(), "cr-")), "claude");
   writeFileSync(path, `#!/usr/bin/env node\n${script}`);

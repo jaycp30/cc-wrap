@@ -12,7 +12,7 @@
     <div class="paper"></div>
     <canvas id="tokens-field" class="ink" width="1080" height="1920" data-layout-allow-overflow></canvas>
     <h1 id="tokens-headline" class="heading"></h1>
-    <!-- The checker measures the empty space under the digits. The visible number is inside every safe area. -->
+    <!-- The layout check also measures the empty space under the digits. -->
     <p id="tokens-digits" class="heading digits" data-layout-allow-occlusion data-layout-allow-safe-zone></p>
     <canvas id="tokens-dots" class="ink" width="1080" height="1920" data-layout-allow-overflow></canvas>
     <h2 id="tokens-unit" class="heading"></h2>
@@ -27,7 +27,7 @@
         document.getElementById(`tokens-${id}`).textContent = text;
       }
 
-      if (!unit) document.getElementById("tokens-note").style.top = "790px"; // small totals have no "million" line
+      if (!unit) document.getElementById("tokens-note").style.top = "790px";
 
       window.tokensScene.print(document.getElementById("tokens-digits"), digits);
 

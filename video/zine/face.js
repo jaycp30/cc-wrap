@@ -1,13 +1,7 @@
-// The winking face: the prompt from scene 1 with a red dot behind it and a smile under it.
-// The personality scene reveals it at full size, and the share card shrinks it into the corner.
 (() => {
-  const HOME = { x: 600, y: 1440, r: 500 };   // full size, with the prompt exactly where scene 1 puts it
-  const CORNER = { x: 768, y: 420, r: 116 };  // on the share card
+  const HOME = { x: 600, y: 1440, r: 500 };
+  const CORNER = { x: 768, y: 420, r: 116 };
 
-  /**
-   * `at` is where the dot is. `marks` says where the prompt is, if it is not on the dot.
-   * `eye` shows or hides the underscore, and `smile` draws the mouth from left to right.
-   */
   function draw(ctx, at, { marks = at, eye = true, smile = 1 } = {}) {
     Ink.dot(ctx, at.x, at.y, at.r, Ink.RED);
     const s = marks.r / HOME.r, x = (v) => marks.x + (v - HOME.x) * s, y = (v) => marks.y + (v - HOME.y) * s;
@@ -29,7 +23,6 @@
   }
 
   const halftone = Ink.halftone(Ink.BLUE, 28, 0.4);
-  /** Shadow on the lower right of the dot. */
   function shade(ctx, at, strength) {
     if (strength <= 0) return;
     halftone(ctx, (x, y) => {

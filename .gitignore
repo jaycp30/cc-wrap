@@ -3,10 +3,9 @@ dist/
 output/
 .env*
 !.env.example
-# Alias files hold real client names. They belong in ~/.config/cc-wrap, never here.
+# Real client names. They belong in ~/.config/cc-wrap.
 aliases*.json
 stats*.json
-# Rebuilt by `npm run prepare-assets` in video/
 video/vendor/
 video/generated/
 video/.hyperframes/

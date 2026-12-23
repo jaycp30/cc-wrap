@@ -9,23 +9,16 @@
 #   ./run.sh --no-ai-captions   use the built-in captions, without asking first
 #   ./run.sh --tone dry         how Claude's captions sound: warm, dry or hype
 #   ./run.sh --no-page          don't open the page at the end
-#
-# The app runs in a container with no network, which can only read what it is given. Claude's captions
-# are asked for here, outside the container, with your own claude command, so your Claude login never goes in.
-# This script runs on the bash 3.2 that macOS ships, so it avoids newer features.
 set -euo pipefail
-# Compare names byte by byte. In other languages, macOS's sort treats different Japanese, Chinese or
-# Korean folder names as the same one and drops all but the first.
+# In other languages, sort drops some Japanese, Chinese and Korean names.
 export LC_ALL=C
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 if [ -f "$HERE/Dockerfile" ] && [ -d "$HERE/video" ] && [ -z "${CC_WRAP_IMAGE:-}" ]; then
-  # Inside the repository, the image is built from the code that is there.
   IMAGE=cc-wrap
   BUILD=yes
   OUT="$HERE/output"
 else
-  # On its own, the script downloads the finished image. CC_WRAP_IMAGE picks another one, for example to test it.
   IMAGE="${CC_WRAP_IMAGE:-public.ecr.aws/h1s5q4n8/cc-wrap:latest}"
   BUILD=no
   OUT="$(pwd -P)/cc-wrap-output"
@@ -34,12 +27,9 @@ CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 
 stop() { echo "$1" >&2; exit 1; }
 
-# With "curl ... | bash", the questions below would read their answers from the script itself, and a blank
-# line would count as a yes. BASH_SOURCE is only set when the script runs from a file.
+# A piped script would answer its own questions.
 [ -n "${BASH_SOURCE[0]:-}" ] || stop "Save this script first, and then run it: bash run.sh"
 
-# --- Options -------------------------------------------------------------------------------------
-# Only options that work offline are passed on. The rest get an explanation instead of a strange error.
 options=()
 tone=warm
 captions=ask
@@ -56,7 +46,7 @@ while [ $# -gt 0 ]; do
       case "${2:-}" in warm|dry|hype) tone="$2" ;; *) stop "Add a tone: --tone warm, --tone dry or --tone hype." ;; esac
       shift ;;
     --year) [ $# -ge 2 ] || stop "Add a year, such as --year 2026."; options+=("$1" "$2"); shift ;;
-    --help|-h) sed -n '2,/^# The app runs/{/^# The app runs/!s/^# \{0,1\}//p;}' "$0"; exit 0 ;;
+    --help|-h) sed -n '2,/^set -e/s/^# \{0,1\}//p' "$0"; exit 0 ;;
     --bedrock-region) stop "$1 needs the internet and your login, and the container has neither. Use npm start for that." ;;
     *) stop "run.sh doesn't know \"$1\". Try ./run.sh --help. npm start has more options." ;;
   esac
@@ -65,14 +55,12 @@ done
 
 [ "$video" = yes ] || captions=no
 
-# --- Checks --------------------------------------------------------------------------------------
-# Asks the hardware, because uname says x86_64 in a terminal that runs under Rosetta.
+# uname says x86_64 under Rosetta.
 [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] || stop "This only works on Macs with Apple silicon for now."
 command -v docker >/dev/null || stop "Docker is missing. Install OrbStack or Docker Desktop, open it, and try again."
 docker info >/dev/null 2>&1 || stop "Docker isn't running. Open OrbStack or Docker Desktop, whichever you use, and try again."
 [ -d "$CLAUDE_DIR/projects" ] || stop "No Claude Code history was found in $CLAUDE_DIR."
 
-# --- What to share -------------------------------------------------------------------------------
 work="$(mktemp -d)"
 viewer=""
 clean_up() {
@@ -82,12 +70,9 @@ clean_up() {
 trap clean_up EXIT
 trap 'exit 130' INT TERM
 
-# Everything keeps the same path inside the container, because the history stores full paths.
 mounts=()
+# Docker reads mounts as CSV.
 quote() { printf '"%s"' "$(printf '%s' "$1" | sed 's/"/""/g')"; }
-# Shares one file or folder read-only, if it exists. A second path is where the container sees it.
-# Docker reads this as CSV, so the quotes keep paths with a comma in one piece. It refuses the same
-# path twice, so repeats are skipped.
 shared=$'\n'
 share() {
   local seen_as="${2:-$1}"
@@ -101,14 +86,12 @@ share "$CLAUDE_DIR/projects"
 share "$CLAUDE_DIR/stats-cache.json"
 share "$HOME/.config/cc-wrap/aliases.json"
 
-# Git settings say which email address is yours. They can load more files, for example a second
-# address for one folder. Without those files, commits would go missing without a warning.
+# Git settings can load more files, which may hold a second email address.
 share_git_config() {
   local config="$1" extra
   [ -f "$config" ] || return 0
   [[ "$shared" == *$'\n'"$config"$'\n'* ]] && return 0
   share "$config"
-  # Only [include] and [includeIf] load files. Other sections can have a "path" that means something else.
   while IFS= read -r extra; do
     # shellcheck disable=SC2088  # The ~ here is text from the file.
     case "$extra" in
@@ -126,9 +109,7 @@ share_git_config() {
 share_git_config "$HOME/.gitconfig"
 share_git_config "${XDG_CONFIG_HOME:-$HOME/.config}/git/config"
 
-# Codex and opencode keep messages, and opencode even login tokens, in the same database as the
-# numbers we need. So the container gets a new database with only model names, times and token counts.
-# It is made from a private copy, so the tool's own file is never locked or changed.
+# These databases also hold messages and logins, so the app gets a copy with only the numbers.
 share_database() {
   local name="$1" path="$2" query="$3"
   [ -f "$path" ] || return 0
@@ -146,7 +127,6 @@ tools=""
 case " ${options[*]-} " in
   *" --claude-only "*) ;;
   *)
-    # The file name carries a version number, such as state_5.sqlite. The newest one is in use.
     newest=-1
     for file in "$HOME"/.codex/state_*.sqlite; do
       number="${file##*/state_}"
@@ -159,8 +139,6 @@ case " ${options[*]-} " in
       "create table numbers.message as select time_created, json_object('role', json_extract(data, '\$.role'),
         'modelID', json_extract(data, '\$.modelID'), 'tokens', json_object('output', json_extract(data, '\$.tokens.output'))) as data
         from main.message;"
-    # Kiro keeps its messages beside the session.json files, and those hold titles and folder names. So here too,
-    # the container gets new files with only the model and the time. JXA, which is part of macOS, reads the JSON.
     if [ -d "$HOME/.kiro/sessions" ]; then
       mkdir "$work/kiro"
       if find "$HOME/.kiro/sessions" -name session.json -type f -print0 \
@@ -186,17 +164,11 @@ case " ${options[*]-} " in
     ;;
 esac
 
-# --- Repositories, for counting commits ----------------------------------------------------------
-# The history names every folder Claude worked in. For each one that is in a repository, prints the
-# folder that holds the git history, a tab, and the folder with the .git. They differ for linked
-# worktrees and submodules, whose .git is a small file that points into another repository.
-# The search for .git follows the same steps as src/projects.ts.
+# Finds repositories the same way as src/projects.ts.
 find_repos() {
   local dir target owner
   mkdir "$work/found"
-  # Four searches at once, because a year of history can be several gigabytes. Each has its own
-  # output file, so their lines can't get mixed up. -a reads files with stray binary characters.
-  # The slash after "projects" matters: without it, find doesn't follow a linked folder.
+  # Without the slash after "projects", find skips a linked folder.
   # shellcheck disable=SC2016  # The quoted part runs in the inner shell.
   find "$CLAUDE_DIR/projects/" -name '*.jsonl' -print0 \
     | xargs -0 -P 4 -n 25 sh -c 'grep -ahoE "\"cwd\":\"/[^\"]*\"" "$@" | sort -u > "$(mktemp "$0/XXXXXX")"' "$work/found"
@@ -211,7 +183,6 @@ find_repos() {
         owner="$dir"
         if [ -f "$dir/.git" ]; then
           target="$(sed -n 's/^gitdir:[[:space:]]*//p' "$dir/.git")"
-          # A relative path starts from the folder that holds the .git file.
           case "$target" in /*) ;; *) target="$(cd "$dir" && cd "$target" 2>/dev/null && pwd || true)" ;; esac
           case "$target" in */.git/*) owner="${target%%/.git/*}" ;; esac
         fi
@@ -243,11 +214,9 @@ else
 fi
 while :; do
   printf '%s' "$question"
-  # No answer at all, for example in a script, must not count as a yes.
   read -r answer || { echo; stop "Stopped, because nobody answered."; }
   answer="${answer//,/ }"
   problem=""
-  # "read" with an array splits the answer without treating a * as a file pattern.
   read -r -a numbers <<< "$answer"
   for number in ${numbers[@]+"${numbers[@]}"}; do
     if ! [[ "$number" =~ ^[1-9][0-9]{0,4}$ ]] || [ "$number" -gt ${#repos[@]} ]; then problem="$number"; fi
@@ -264,7 +233,6 @@ while IFS=$'\t' read -r owner dir; do
   share "$dir/.git"
 done < "$work/repos"
 
-# --- Captions ------------------------------------------------------------------------------------
 if [ "$captions" != no ] && ! command -v claude >/dev/null; then
   echo
   echo "The claude command isn't installed here, so the video gets its built-in captions."
@@ -275,15 +243,12 @@ if [ "$captions" = ask ]; then
   echo "Claude can write the video's captions, with your own Claude account. It would get your totals and the names"
   echo "the video shows, such as models, tools and skills. It never gets your history, code or folder names."
   printf 'Let Claude write them? [Y/n] '
-  # No answer at all is not a yes here either.
   read -r answer || { echo; answer=no; }
   case "$answer" in ""|[Yy]|[Yy][Ee][Ss]) captions=yes ;; *) captions=no ;; esac
 fi
 
-# --- Get the app ---------------------------------------------------------------------------------
 echo
 echo "Preparing the app. The first time, this takes a few minutes."
-# The platform is spelled out because some people set another default for their other projects.
 if [ "$BUILD" = yes ]; then
   docker build --platform linux/arm64 -t "$IMAGE" "$HERE" >"$work/build.log" 2>&1 \
     || { tail -20 "$work/build.log" >&2; stop "The app could not be built."; }
@@ -295,20 +260,12 @@ else
 fi
 
 mkdir -p "$OUT"
-# macOS keeps the time zone as a link into a folder of zones, such as .../zoneinfo/Asia/Tokyo.
 zone="$(readlink /etc/localtime)"
 
-# macOS holds back every file in a protected folder until the user answers, so the app would just look stuck.
 echo "If macOS asks whether OrbStack or Docker may open a folder such as Documents or Downloads, choose Allow. The app waits for your answer."
 
-#   --read-only              the container can't change its own files
-#   --cap-drop, --security-opt   no special powers, and no way to gain any
-#   --user                   the files it makes belong to you
 locked=(--rm --init --platform linux/arm64 --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)")
 
-# Runs the app. Extra docker options come first, then --, then the app's own options.
-#   --network none           no internet, so nothing can be sent anywhere
-#   --mount type=volume      scratch space, deleted with the container
 app() {
   local extra=()
   while [ "$1" != -- ]; do extra+=("$1"); shift; done
@@ -322,12 +279,10 @@ app() {
     "$IMAGE" "$@" --out "$OUT"
 }
 
-# Asks Claude on this Mac. The flags are the ones in src/captions.ts, where they are explained.
-# macOS has no "timeout" command, so perl sets an alarm that also applies to the program it turns into.
+# Same flags as src/captions.ts. macOS has no timeout command, so perl sets an alarm.
 ask_claude() {
   mkdir "$work/empty"
   (
-    # An empty folder, so no project instructions are picked up.
     cd "$work/empty"
     perl -e 'alarm shift; exec @ARGV' 180 claude -p --model opus --effort medium --output-format json \
       --json-schema "$(cat "$work/captions/schema.json")" --system-prompt "$(cat "$work/captions/system.txt")" \
@@ -336,7 +291,6 @@ ask_claude() {
   ) > "$work/captions/reply.json"
 }
 
-# The numbers and the card come first, in a run of their own. Whatever goes wrong with the video, those are kept.
 mkdir "$work/captions"
 request=()
 [ "$captions" = no ] || request=(--caption-request /captions --tone "$tone")
@@ -345,17 +299,13 @@ app "${mounts[@]}" --mount "type=bind,$(quote "src=$work/captions"),dst=/caption
 
 failed=no
 if [ "$video" = yes ]; then
-  # A video from an earlier run doesn't belong beside the new card.
   [ ! -f "$OUT/video.mp4" ] || mv -f "$OUT/video.mp4" "$OUT/video.previous.mp4"
   reply=()
-  # Without a request there is nothing to ask. The app has said why.
   if [ -f "$work/captions/prompt.json" ]; then
     echo "Asking Claude for captions..."
-    # If this fails, the app says why and uses the built-in captions.
     ask_claude || true
     reply=(--caption-reply /captions/reply.json)
   fi
-  # This run needs only the numbers from the first, the answer, and the list of names to protect.
   names=()
   [ ! -f "$HOME/.config/cc-wrap/aliases.json" ] || names=(--mount "type=bind,$(quote "src=$HOME/.config/cc-wrap/aliases.json"),$(quote "dst=$HOME/.config/cc-wrap/aliases.json"),readonly")
   if ! app ${names[@]+"${names[@]}"} --mount "type=bind,$(quote "src=$work/captions"),dst=/captions,readonly" \
@@ -366,21 +316,18 @@ if [ "$video" = yes ]; then
   fi
 fi
 
-# --- Show the results ----------------------------------------------------------------------------
-# A second container, because this one needs a network to be reached by your browser. It gets the finished
-# files and nothing else, and only this computer can reach it. Docker picks a port that is free.
 echo
 echo "Your files are in ${OUT/#$HOME/~}"
 if [ "$page" = no ]; then
   [ "$failed" = no ] || exit 1
   exit 0
 fi
+# A second container, because the page needs a network. It only gets the finished files.
 results=(--mount "type=bind,$(quote "src=$OUT/card.png"),dst=/results/card.png,readonly")
 [ "$video" = no ] || results+=(--mount "type=bind,$(quote "src=$OUT/video.mp4"),dst=/results/video.mp4,readonly")
 viewer="$(docker run -d "${locked[@]}" --publish 127.0.0.1::8080 "${results[@]}" "$IMAGE" show --out /results --host 0.0.0.0)"
 port="$(docker port "$viewer" 8080 | head -1)" || stop "The page could not be opened, but your files are ready."
 port="${port##*:}"
-# The page needs a moment to start.
 curl -s -o /dev/null --retry 20 --retry-delay 1 --retry-all-errors --max-time 5 "http://localhost:$port/" || true
 echo "See them at http://localhost:$port"
 echo "Press Ctrl+C here when you're done. Your files stay."

@@ -14,7 +14,7 @@ const server = resultsServer(folder).listen(0, "127.0.0.1");
 await new Promise((ready) => server.once("listening", ready));
 after(() => server.close());
 
-// Not fetch, because fetch doesn't let a test choose the Host header or send a path with dots.
+// fetch can't set the Host header.
 const get = (path: string, headers: Record<string, string> = {}, method = "GET") => new Promise<{ status: number; body: string; range?: string }>((done, fail) => {
   request({ port: (server.address() as AddressInfo).port, host: "127.0.0.1", path, method, headers: { host: "localhost:8080", ...headers } }, (response) => {
     let body = "";

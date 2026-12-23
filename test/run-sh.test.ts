@@ -1,5 +1,3 @@
-// Checks what run.sh would share, using a stand-in for docker that only writes down its arguments.
-
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -13,7 +11,7 @@ import { readCodex, readKiro, readOpencode } from "../src/sources/local-tools.ts
 const ROOT = join(import.meta.dirname, "..");
 const skip = process.platform === "darwin" && process.arch === "arm64" ? false : "run.sh is for Macs with Apple silicon";
 
-// Not in the system's temporary folder, because the app ignores work done there.
+// The app ignores the system's temporary folder.
 mkdirSync(join(ROOT, "output"), { recursive: true });
 const home = mkdtempSync(join(ROOT, "output", "run-sh-test-"));
 after(() => rmSync(home, { recursive: true, force: true }));
@@ -31,9 +29,7 @@ const database = (path: string, sql: string) => {
   db.close();
 };
 
-// Every "docker run" is written to its own file: docker-args-1, docker-args-2 and so on. The stand-in also keeps
-// the databases and Kiro files it is given, because run.sh deletes them when it ends. It writes the caption request
-// like the app, unless there is a file called no-request, and fails to make the video if there is one called no-video.
+// Saves each "docker run" to docker-args-N. The files no-request and no-video make it act out a failure.
 write("bin/docker", `#!/bin/bash
 case "$1" in
   port) echo 127.0.0.1:49999;;
@@ -60,7 +56,6 @@ if [ "$asked" = yes ] && [ ! -e "$HOME/no-request" ]; then
 fi
 [ "$video" = no ] || [ ! -e "$HOME/no-video" ]
 `);
-// Stand-ins for the browser and for Claude, which must never really be called from a test.
 write("bin/open", '#!/bin/bash\necho "$1" > "$HOME/opened"\n');
 write("bin/curl", "#!/bin/bash\n");
 write("bin/claude", '#!/bin/bash\nprintf "%s\\0" "$@" > "$HOME/claude-args"\ncat > "$HOME/claude-input"\nls -A > "$HOME/claude-folder"\n');
@@ -81,20 +76,18 @@ git("init", "super");
 git("-C", "super", "-c", "protocol.file.allow=always", "submodule", "add", join(home, "part"), "sub");
 git("-C", "alpha", "worktree", "add", "../linked");
 write("alpha/src/deep/.keep");
-// Only the submodule of "super" was used, never "super" itself.
 const folders = ["alpha/src/deep", "alpha/.claude/worktrees/gone", "linked", "beta, with comma", "日本", "super/sub"].map((f) => join(home, f));
 write(".claude/projects/p/one.jsonl", [...folders, "/deleted/and/not-a-repo"].map((cwd) => JSON.stringify({ cwd })).join("\n"));
 // A stray zero byte makes grep treat a file as binary.
 write(".claude/projects/p/two.jsonl", `\0\n${JSON.stringify({ cwd: join(home, "東京") })}\n`);
 
-// A folder that looks like the repository, so the script never touches the real output folder and the video in it.
+// A copy, so tests never touch the real output folder.
 write("repo/Dockerfile");
 write("repo/video/.keep");
 copyFileSync(join(ROOT, "run.sh"), join(home, "repo/run.sh"));
 
 const claudeWasAsked = () => existsSync(join(home, "claude-args"));
 
-/** Runs the script with an answer to its question. Returns what it would share, relative to the home folder. */
 function run(answer: string, ...options: string[]) {
   for (const file of readdirSync(home)) if (/^(docker-args|docker-prepare|claude-|opened|given)/.test(file)) rmSync(join(home, file), { recursive: true });
   const { CLAUDE_CONFIG_DIR: _, XDG_CONFIG_HOME: __, ...env } = process.env;
@@ -115,7 +108,6 @@ test("everything shared is needed, read-only and shared once", { skip }, () => {
     ".claude/projects", ".codex/state_10.sqlite", ".gitconfig", ".gitconfig-nested", ".gitconfig-work", ".kiro/sessions", ".local/share/opencode/opencode.db",
     "alpha/.git", "beta, with comma/.git", "linked/.git", "super/.git", "super/sub/.git", "日本/.git", "東京/.git",
   ]);
-  // The results, and a temporary folder for the caption request.
   assert.equal(writable.length, 2);
   assert.match(writable[0], /"dst=[^"]*\/output"$/);
   assert.match(writable[1], /,dst=\/captions$/);
@@ -127,7 +119,6 @@ test("databases are shared without messages or login tokens, and still give the 
   const given = join(home, "given");
   for (const name of ["Codex", "opencode"]) assert.ok(!readFileSync(join(given, `${name}-numbers.db`)).includes("SECRET"), name);
   const clock = localClock("UTC");
-  // Put the copies where the app looks for them, as the container does.
   for (const [name, folder, file] of [["Codex", "c", "state_10.sqlite"], ["opencode", "o", "opencode.db"]]) {
     mkdirSync(join(given, folder), { recursive: true });
     copyFileSync(join(given, `${name}-numbers.db`), join(given, folder, file));
@@ -207,12 +198,10 @@ test("Claude gets the request from an empty folder, with the same flags as npm s
   assert.deepEqual(read("claude-args").split("\0").slice(0, -1), claudeArgs('the "system.txt"', 'the "schema.json"'));
   assert.equal(read("claude-input"), 'the "prompt.json"');
   assert.equal(read("claude-folder"), "");
-  // First the numbers and the request, then the video, then the page.
   assert.equal(calls.length, 3);
   assert.ok(calls[0].includes("--no-video") && calls[0].includes("--caption-request") && calls[0].includes("dry"));
   assert.ok(calls[1].includes("video") && calls[1].includes("--caption-reply"));
   for (const call of calls.slice(0, 2)) assert.equal(call[call.indexOf("--network") + 1], "none");
-  // The video run has no use for the history or the repositories.
   assert.ok(!calls[1].some((a) => /projects|\.git/.test(a)));
 });
 
@@ -224,7 +213,6 @@ test("the page gets the finished files only, and only this computer can reach it
   assert.equal(full[full.indexOf("--publish") + 1], "127.0.0.1::8080");
   assert.ok(full.includes("--read-only"));
   assert.equal(readFileSync(join(home, "opened"), "utf8").trim(), "http://localhost:49999");
-  // An older video in the folder must not appear beside a new card.
   assert.deepEqual(mounted(page("--no-video")), ["/results/card.png,readonly"]);
   assert.equal(run("\n", "--no-ai-captions", "--no-page").calls.length, 2);
 });

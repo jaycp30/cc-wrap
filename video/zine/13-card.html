@@ -27,7 +27,7 @@
       const { headline, tiles, name, line, small, seconds, sway } = Ink.scene("card");
       const { HOME, CORNER, draw, shade } = window.face;
       const tl = gsap.timeline({ paused: true });
-      const STILL = 1; // nothing moves after this, so a pause gives a clean picture
+      const STILL = 1;
 
       const field = Ink.halftone(Ink.RED, 30, 0.4);
       Ink.paint(tl, seconds, document.getElementById("card-ink"), (ctx, t) => {

@@ -22,7 +22,6 @@
       const tl = gsap.timeline({ paused: true });
       const { spots, center } = window.monthDots(months);
 
-      // Dots leave the big red circle in calendar order, except the biggest month, which goes last.
       const order = months.map((_, i) => i).filter((i) => i !== biggest).concat(biggest);
       const gap = Math.min(0.14, 1.05 / months.length);
       const FLIGHT = 0.34;
@@ -38,7 +37,6 @@
         const rise = Ink.easeOut(Ink.during(t, impact - 0.1, 0.7)) * (1 - Ink.easeInOut(Ink.during(t, 3.5, 0.45)));
         if (rise > 0) field(ctx, Ink.tide(1290, rise, 0.8, t));
 
-        // What is left of the circle shrinks as months leave it, so the ink adds up.
         const left = spots.reduce((area, s, i) => area + s.r ** 2 * (1 - Ink.during(t, launch[i], 0.12)), 0);
         const shrink = Ink.easeOut(Ink.during(t, 0.03, 0.44));
         Ink.dot(ctx, center.x, center.y, 1700 * (1 - shrink) + Math.sqrt(left) * shrink, Ink.RED);
@@ -60,7 +58,6 @@
         }
       });
 
-      // The headline counts up as each month lands.
       const headline = document.getElementById("journey-headline");
       const landed = (t) => months.reduce((sum, m, i) => sum + (t >= launch[i] + FLIGHT ? m.days : 0), 0);
       Ink.onEachFrame(tl, SECONDS, (t) => {
@@ -84,7 +81,6 @@
         tl.fromTo(label, { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.18, ease: "back.out(2)" }, launch[i] + FLIGHT - 0.08);
       });
 
-      // The biggest month shakes the art. The headline stays still so it can be read.
       [[14, -8], [-10, 6], [6, -3], [0, 0]].forEach(([y, x], k) => tl.to(["#journey-ink", "#journey-labels"], { x, y, duration: 0.05, ease: "none" }, impact + k * 0.05));
       tl.to(["#journey-headline", "#journey-note", ".journey-month"], { opacity: 0, duration: 0.1, ease: "none" }, 3.88);
       window.__timelines["journey"] = tl;

@@ -60,7 +60,7 @@ test("workers read every file, including subagent folders", async () => {
   assert.equal(scans.flatMap((s) => s.replies).length, 7);
 });
 
-// Temp folders are never projects, so these fixtures need a home outside the system temp folder.
+// Temporary folders never count as projects.
 test("worktrees, subfolders and deleted folders count as their main project", (t) => {
   mkdirSync("output", { recursive: true });
   const root = realpathSync(mkdtempSync(join("output", "repo-")));
@@ -96,7 +96,6 @@ test("only my Claude co-authored commits count, and rebased copies count once", 
   const count = await countCommits([repo, "/no/such/repo"], [], (at) => new Date(at).getUTCFullYear() === 2026);
   assert.deepEqual(count, { mine: 1, others: 1, reposRead: 1, reposFailed: 1 });
 
-  // Without the co-author line, a commit counts only if it was written while Claude ran "git commit".
   const mine = async (from: string, to: string) => (await countCommits([repo], [], () => true, [{ from: `2026-06-10T${from}Z`, to: `2026-06-10T${to}Z` }])).mine;
   assert.equal(await mine("10:59:58", "11:00:02"), 3, "the lone commit joins the two co-authored ones");
   assert.equal(await mine("11:00:05", "11:00:09"), 2, "Claude ran it later");

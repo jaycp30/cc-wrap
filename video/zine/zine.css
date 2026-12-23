@@ -1,23 +1,20 @@
-/* Two-Ink Zine: pale paper, two inks, and a third colour only where they overlap. */
 @font-face { font-family: "Bowlby One"; src: url("../vendor/BowlbyOne_400Regular.ttf"); }
 @font-face { font-family: "Courier Prime"; font-weight: 700; src: url("../vendor/CourierPrime_700Bold.ttf"); }
 
-/* Inks darken on pink paper. Canvases blend for real, so HTML uses the blended result to match:
-   blue ink #1f35b8 prints as #1e2ca1, and red ink #ff5a3c prints as #f94b34. */
+/* Canvas inks blend with the paper. HTML can't, so these are the blended colours. */
 :root { --paper: #f9d5df; --blue: #1e2ca1; --red: #f94b34; --overlap: #1a1440; }
 
 body { margin: 0; background: var(--paper); }
 #main { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
 #main > div { position: absolute; inset: 0; }
 
-/* Shared by every scene. Text stays inside y 288-1248 and x 120-888 (780 below y 840). */
+/* Safe area: y 288-1248, x 120-888 (780 below y 840). */
 .paper { position: absolute; inset: 0; background: var(--paper); }
 .ink { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; mix-blend-mode: multiply; }
 .heading, .note { position: absolute; left: 122px; margin: 0; color: var(--blue); transform-origin: 0 0; }
-/* Kerning is off so that text matches the letter widths baked into heading-font.js. */
+/* Kerning is off to match the baked letter widths. */
 .heading { font: 400 72px/1 "Bowlby One"; letter-spacing: -0.02em; font-kerning: none; }
 .note { font: 700 40px/1.25 "Courier Prime"; }
-/* The big red number of the tokens and shipped scenes. Size and height are set by tokensScene.print. */
 .digits { left: 136px; color: var(--red); letter-spacing: -0.024em; white-space: nowrap; }
 .dark { color: var(--overlap); }
 .pale { color: var(--paper); }

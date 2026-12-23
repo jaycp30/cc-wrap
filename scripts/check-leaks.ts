@@ -1,5 +1,4 @@
-// Stops you publishing a real client name. Checks every file git would commit, plus file names,
-// against your private alias list. Run it before each push: npm run check:leaks
+// Run before each push: npm run check:leaks
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";

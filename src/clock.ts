@@ -1,5 +1,3 @@
-// Transcripts are in UTC. Days and hours only make sense in the user's own time zone.
-
 export interface LocalTime {
   day: string;
   hour: number;

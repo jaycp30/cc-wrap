@@ -30,7 +30,6 @@
       const leaves = seconds - 0.5;
       const FIRST = { x: 122, y: 464, h: 92 }, PRINT = 0.24;
 
-      // Ten to four come out quickly. The last three each get a moment of their own.
       const prints = [];
       let clock = 0.3;
       for (let rank = strips.length; rank >= 1; rank--) {
@@ -59,7 +58,6 @@
         else Ink.wipe(tl, parts.at(-1), leaves - 0.05);
         return { tape, rank, width };
       });
-      // Tape comes out of the label maker from left to right.
       Ink.onEachFrame(tl, seconds, (t) => {
         for (const { tape, rank } of tapes) {
           const hidden = 100 * (1 - Ink.easeOut(Ink.during(t, prints[rank], PRINT)));
@@ -74,7 +72,6 @@
         if (rise > 0) field(ctx, Ink.tide(1290, rise, 0.8, sway(t)));
       });
 
-      // The winning tape is pulled thin and becomes the first cable of the next scene, or slides away.
       const splatter = Ink.splatter(10, 24, 220), { width } = tapes[0];
       Ink.paint(tl, seconds, document.getElementById("skills-cable"), (ctx, t) => {
         splatter(ctx, FIRST.x + width, FIRST.y + FIRST.h / 2, 20, Ink.during(t, prints[1] + PRINT * 0.6, 0.45), Ink.RED);

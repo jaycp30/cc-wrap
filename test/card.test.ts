@@ -42,7 +42,7 @@ test("every model colour on the chart has a name beside it", () => {
     const svg = renderCardSvg(stats);
     const bars = new Set([...svg.matchAll(/<path [^>]*fill="(#\w+)"/g)].map((m) => m[1]));
     const keys = new Set([...svg.matchAll(/rx="3" fill="(#\w+)"/g)].map((m) => m[1]));
-    bars.delete("#2B3945"); // an empty month has no model
+    bars.delete("#2B3945");
     assert.deepEqual([...bars].filter((c) => !keys.has(c)), []);
   }
 });

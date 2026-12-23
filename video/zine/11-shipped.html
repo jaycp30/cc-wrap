@@ -23,7 +23,6 @@
       const tl = gsap.timeline({ paused: true });
       const starts = 0.15, printing = 1.2, done = starts + printing;
 
-      // One printed line per commit, from the bottom up. Few commits print as thicker lines, up to a point.
       const height = Math.min(26, 630 / lines), random = Ink.random(11);
       const rows = Array.from({ length: lines }, (_, k) => ({
         x: 90 + (random() - 0.5) * 90, y: Ink.H - (k + 1) * height, prints: starts + (printing * k) / lines,
@@ -38,7 +37,6 @@
         }
       });
 
-      // The number counts up in step with the paper.
       const final = total.toLocaleString("en-US");
       const countAt = (t) => Math.max(1, Math.round(total * Ink.during(t, starts, printing))).toLocaleString("en-US");
       const digits = document.getElementById("shipped-digits");

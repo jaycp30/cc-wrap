@@ -47,7 +47,6 @@ function writeCard(stats: Stats, out: string, book: AliasBook): void {
 
 interface CaptionChoice { file?: string; ai: boolean; replyFile?: string; tone: Tone }
 
-/** The container has no internet, so it only writes down the question. run.sh asks Claude, and hands the answer back with --caption-reply. */
 async function writeCaptionRequest(stats: Stats, folder: string, book: AliasBook, tone: Tone): Promise<void> {
   const { slots, facts } = await videoText(stats);
   let prompt: string;
@@ -62,7 +61,6 @@ async function writeCaptionRequest(stats: Stats, folder: string, book: AliasBook
   writeFileSync(join(folder, "schema.json"), replySchema(slots));
 }
 
-/** Lines that replace the built-in ones. If Claude can't be reached, the built-in ones all stay. */
 async function captionLines(stats: Stats, out: string, book: AliasBook, choice: CaptionChoice): Promise<Lines> {
   if (!choice.file && !choice.ai && !choice.replyFile) return {};
   const { slots, facts } = await videoText(stats);
@@ -83,10 +81,8 @@ async function captionLines(stats: Stats, out: string, book: AliasBook, choice: 
   }
   const { lines, dropped } = finishLines(reply, slots, facts, book.terms);
   for (const reason of dropped) console.warn(`Kept a built-in caption. ${reason}.`);
-  // The whole set is saved, also the built-in ones, so any of them can be edited.
   const all = { madeFor: fingerprint(slots, facts), ...Object.fromEntries(slots.map((s) => [s.scene, lines[s.scene] ?? s.line])) };
   const path = join(out, "captions.json");
-  // The older file may hold the user's own edits.
   if (existsSync(path)) renameSync(path, join(out, "captions.previous.json"));
   writeFileSync(path, `${JSON.stringify(all, null, 2)}\n`);
   console.log(`Captions saved to ${path}`);
@@ -94,7 +90,6 @@ async function captionLines(stats: Stats, out: string, book: AliasBook, choice: 
 }
 
 async function writeVideo(stats: Stats, out: string, book: AliasBook, choice: CaptionChoice): Promise<void> {
-  // Saved stats may be older than the alias file. Project labels are left out because the video never shows them.
   assertStatsSafe({ ...stats, projects: [] }, book);
   const problem = videoProblem();
   if (problem) throw new Error(problem);
@@ -129,7 +124,7 @@ async function main(): Promise<void> {
       "ai-captions": { type: "boolean", default: false },
       tone: { type: "string", default: "warm" },
       captions: { type: "string" },
-      // The next three are for run.sh, so --help leaves them out.
+      // For run.sh, so not in --help.
       "caption-request": { type: "string" },
       "caption-reply": { type: "string" },
       host: { type: "string", default: "127.0.0.1" },
@@ -196,7 +191,6 @@ async function main(): Promise<void> {
     try {
       guests.push(...await read());
     } catch (error) {
-      // Extras must not stop the main result, but a missing source has to be visible.
       console.warn(`Skipped ${name}: ${(error as Error).message.split("\n")[0]}`);
     }
   }
@@ -229,7 +223,6 @@ async function main(): Promise<void> {
 
   if (values["caption-request"]) await writeCaptionRequest(stats, values["caption-request"], book, choice.tone);
 
-  // The video comes last, so a problem here never costs the user their stats or card.
   if (values["no-video"]) return;
   const problem = videoProblem();
   if (problem) console.warn(`No video yet. ${problem}`);

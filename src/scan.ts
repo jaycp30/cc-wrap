@@ -1,6 +1,3 @@
-// Reads Claude Code transcripts. Files are spread over worker threads because a busy year is
-// several gigabytes. Only counts, ids, times and folder paths leave a worker, never message text.
-
 import { createReadStream } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { availableParallelism } from "node:os";
@@ -9,9 +6,7 @@ import { createInterface } from "node:readline";
 import { Worker } from "node:worker_threads";
 import type { FileScan, Reply } from "./types.ts";
 
-// Claude Code writes this line when a skill loads. Commands such as /model never produce it.
 const SKILL_LOADED = "Base directory for this skill: ";
-// Claude Code's words for a sub-agent that ran but was cut short. Other failures mean it never started.
 const SUBAGENT_CUT_SHORT = "Agent terminated early";
 const GIT_COMMIT = /\bgit\b[^\n;|&]*\bcommit\b/;
 const PR_URL = /https:\/\/[^\s"'\\<>]+\/pull\/\d+/g;
@@ -23,14 +18,13 @@ export async function scanFile(path: string): Promise<FileScan> {
   const subagents = new Map<string, { id: string; name: string; ts: string }>();
   const prs: FileScan["prs"] = [];
   const commitRuns: FileScan["commitRuns"] = [];
-  // Calls whose result still has to be read.
   const prCommands = new Set<string>();
   const launches = new Set<string>();
   const commitCalls = new Map<string, string>();
   let badLines = 0;
 
   for await (const line of createInterface({ input: createReadStream(path), crlfDelay: Infinity })) {
-    // Parsing is the slow part, so skip lines that cannot matter.
+    // Parsing is slow, so skip lines that can't matter.
     const mayBeResult = prCommands.size + launches.size + commitCalls.size > 0 && line.includes('"tool_result"');
     if (!line.includes('"assistant"') && !line.includes('"pr-link"') && !line.includes(SKILL_LOADED) && !mayBeResult) continue;
 
@@ -48,14 +42,14 @@ export async function scanFile(path: string): Promise<FileScan> {
       prs.push({ url: row.prUrl, ts });
     } else if (row.type === "user" && Array.isArray(row.message?.content)) {
       for (const block of row.message.content) {
-        // Skills that Claude started have a sourceToolUseID and are counted from the Skill call below.
+        // Skills that Claude started are counted from the Skill call below.
         if (block?.type === "text" && !row.sourceToolUseID && String(block.text).startsWith(SKILL_LOADED)) {
           const folder = block.text.slice(SKILL_LOADED.length).split("\n", 1)[0].trim();
           skills.set(row.uuid, { id: row.uuid, name: basename(folder), ts });
         }
         const from = block?.type === "tool_result" && commitCalls.get(block.tool_use_id);
         if (from) {
-          // Failed calls are kept too: "git commit && git push" can commit and then fail.
+          // "git commit && git push" can commit and then fail.
           commitRuns.push({ from, to: ts });
           commitCalls.delete(block.tool_use_id);
         }
@@ -70,7 +64,6 @@ export async function scanFile(path: string): Promise<FileScan> {
         if (block?.type !== "tool_use" || typeof block.name !== "string") continue;
         tools.set(block.id, { id: block.id, name: block.name, ts });
         if (block.name === "Skill" && typeof block.input?.skill === "string") skills.set(block.id, { id: block.id, name: block.input.skill, ts });
-        // "Task" is the older name of the Agent tool. Leaving the kind out starts a general-purpose one.
         if (block.name === "Agent" || block.name === "Task") {
           subagents.set(block.id, { id: block.id, name: String(block.input?.subagent_type || "general-purpose"), ts });
           launches.add(block.id);
@@ -95,7 +88,7 @@ export async function scanFile(path: string): Promise<FileScan> {
   return { replies: [...replies.values()], tools: [...tools.values()], skills: [...skills.values()], subagents: [...subagents.values()], prs, commitRuns, badLines };
 }
 
-/** One reply is written as several lines, and copied whole when a session is resumed. */
+// A reply spans several lines, and is copied when a session resumes.
 export function mergeReply(a: Reply, b: Reply): Reply {
   const first = a.ts <= b.ts ? a : b;
   return {
@@ -114,7 +107,6 @@ export async function listTranscripts(projectsDir: string): Promise<string[]> {
     const info = await stat(path);
     return { path, size: info.size, isFile: info.isFile() };
   }));
-  // Largest first, so one huge file does not start last and hold everything up.
   return files.filter((f) => f.isFile).sort((a, b) => b.size - a.size).map((f) => f.path);
 }
 

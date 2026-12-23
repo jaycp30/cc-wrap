@@ -1,7 +1,4 @@
-// Counts the commits you made with Claude. Two signs count, because each one misses some:
-//   1. The commit has a "Co-Authored-By: Claude" line. People can switch that line off in their settings.
-//   2. The commit was written while Claude was running "git commit". Old transcripts get deleted.
-// Transcripts are not enough on their own: most commits are made in quiet mode and leave no hash behind.
+// A commit counts if it names Claude as co-author, or was written while Claude ran "git commit".
 
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -16,14 +13,13 @@ async function git(repo: string, ...args: string[]): Promise<string> {
   return stdout;
 }
 
-// A call can wait hours for permission. The commit itself comes at the end, so only that part counts.
+// A call can wait hours for permission, so only the end counts.
 const LONGEST_RUN = 10 * 60_000;
-// Git keeps whole seconds, so a commit can look slightly older than the call that made it.
+// Git keeps whole seconds.
 const SLACK = 1000;
 
 export interface CommitCount {
   mine: number;
-  /** Claude co-authored commits under other emails: colleagues, or an address missing from the config. */
   others: number;
   reposRead: number;
   reposFailed: number;
@@ -44,7 +40,6 @@ export async function countCommits(repos: string[], extraEmails: string[], inRan
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let repo = queue.shift(); repo; repo = queue.shift()) {
       try {
-        // Exits with an error when no email is configured, which is fine.
         const email = await git(repo, "config", "user.email").catch(() => "");
         const emails = new Set([email, ...extraEmails].map((e) => e.trim().toLowerCase()).filter(Boolean));
         const log = await git(repo, "log", "--all", "--no-merges", "--format=%at%x1f%ae%x1f%(trailers:key=Co-Authored-By,valueonly,separator=%x2C)");
@@ -54,7 +49,7 @@ export async function countCommits(repos: string[], extraEmails: string[], inRan
           if (!author || !inRange(instant)) continue;
           const isMine = emails.has(author.toLowerCase());
           if (!/claude|anthropic/i.test(coAuthors ?? "") && !(isMine && madeByClaude(instant))) continue;
-          // Author time survives a rebase or cherry-pick, so copies of one commit count once.
+          // Author time survives a rebase, so copies count once.
           (isMine ? mine : others).add(`${time}|${author.toLowerCase()}`);
         }
         reposRead++;

@@ -27,7 +27,6 @@
       const leaves = seconds - 0.45;
       const SOCKET = 668, TOP = 512, PITCH = 78, OFF_SCREEN = 490;
 
-      // The top three plug in one by one, and the rest follow in a quick run.
       const landsAt = (i) => (i < 3 ? 0.42 + i * 0.36 : 1.14 + (i - 2) * 0.15);
       const live = landsAt(cables.length - 1) + 0.25;
       const wires = cables.map((c, i) => ({
@@ -54,7 +53,6 @@
       Ink.paint(tl, seconds, document.getElementById("mcp-cables"), (ctx, t) => {
         wires.forEach((wire, i) => {
           const { y, width, color, lands } = wire;
-          // The tape from the skills scene is already lying here, so it shrinks to the socket and bends down.
           const settle = Ink.easeInOut(Ink.during(t, 0, lands));
           const arrive = wire.grewFromTape ? 0 : OFF_SCREEN * (1 - Ink.during(t, lands - 0.24, 0.24) ** 2);
           const recoil = 12 * Math.sin(Math.PI * Ink.during(t, lands, 0.14));
@@ -74,7 +72,6 @@
             ctx.fillRect(start - 64, y - 13, 28, 8);
             ctx.fillRect(start - 64, y + 5, 28, 8);
           }
-          // Once everything is plugged in, current runs up the cables: gaps that let the paper through.
           if (t > live && t < leaves) {
             ctx.globalCompositeOperation = "destination-out";
             ctx.lineWidth = Math.max(2.5, width * 0.3);

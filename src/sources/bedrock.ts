@@ -1,6 +1,3 @@
-// Optional: models called on Amazon Bedrock, from CloudWatch. Off unless a region is given, because
-// it needs AWS credentials, covers the whole account, and CloudWatch bills a tiny amount per metric.
-
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { LocalTime } from "../clock.ts";
@@ -18,7 +15,7 @@ export async function readBedrock(region: string, from: string, to: string, cloc
     aws(region, "bedrock", "list-foundation-models"),
     aws(region, "bedrock", "list-inference-profiles"),
   ]);
-  // Ask for every id by name. CloudWatch's own search leaves out metrics idle for two weeks.
+  // CloudWatch's own search leaves out metrics idle for two weeks.
   const ids = [...new Set<string>([
     ...models.modelSummaries.map((m: any) => m.modelId),
     ...profiles.inferenceProfileSummaries.map((p: any) => p.inferenceProfileId),

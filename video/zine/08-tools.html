@@ -29,7 +29,6 @@
       const FIRST_LANE = 440, PITCH = 136, HEIGHT = 104, STUB = 140, LONGEST = 660;
       const morphed = 0.45, finish = 1.45, leaves = seconds - 0.45;
 
-      // The race. Each row lists tools from first place to last. They swap twice, then finish in the true order.
       const heats = [[1, 3, 0, 2, 4], [1, 0, 2, 4, 3], [0, 1, 2, 3, 4]].map((heat) => heat.filter((tool) => tool < lanes.length));
       const lengths = lanes.map((l) => Math.max(14, (LONGEST * l.uses) / lanes[0].uses));
       const colorOf = (tool) => (tool % 2 ? Ink.BLUE : Ink.RED);
@@ -37,14 +36,12 @@
         const [a, b, c] = heats.map((heat) => heat.indexOf(tool));
         return Ink.mix(Ink.mix(a, b, Ink.easeInOut(Ink.during(t, 0.68, 0.3))), c, Ink.easeInOut(Ink.during(t, 1.1, 0.3)));
       }
-      /** Whoever is in a place has that place's length, so the leader is always in front. */
       function lengthAt(place) {
         const i = Math.floor(place);
         return Ink.mix(lengths[i], lengths[Math.min(i + 1, lengths.length - 1)], place - i);
       }
       function laneAt(tool, t) {
         const place = placeOf(tool, t), run = Ink.during(t, morphed, finish - morphed);
-        // At the end the bars race on, off the right edge.
         const away = Ink.during(t, leaves + tool * 0.03, 0.3) ** 2 * 1250;
         return { x: -20 + away, y: FIRST_LANE + place * PITCH, tip: STUB + lengthAt(place) * (run * (2 - run)) + away };
       }
@@ -56,7 +53,7 @@
         if (ebb > 0) field(ctx, Ink.tide(1300, ebb, 0.95, sway(t)));
         const glow = Ink.easeOut(Ink.during(t, 0.9, 0.8)) * (1 - Ink.easeInOut(Ink.during(t, leaves, 0.4)));
         if (glow > 0) field(ctx, (x, y) => (y > 1290 ? ((x - 200) / 900) * 0.9 * glow : 0));
-        ctx.globalCompositeOperation = "multiply"; // the second ink prints over the first
+        ctx.globalCompositeOperation = "multiply";
         ctx.fillStyle = Ink.BLUE;
         for (let row = 0; row < 7; row++) {
           for (let column = 0; column < 12; column++) {
@@ -72,7 +69,6 @@
       const ring = bars(window.CONTENT.rhythm), splatter = Ink.splatter(8, 22, 240);
       Ink.paint(tl, seconds, document.getElementById("tools-bars"), (ctx, t) => {
         if (t < morphed) {
-          // The clock bars straighten, and pile up five or so to a lane. Piled ink must not darken here.
           ctx.globalCompositeOperation = "source-over";
           const p = Ink.easeInOut(Ink.during(t, 0, morphed));
           ring.forEach((bar, i) => {
@@ -104,10 +100,9 @@
         return { sign, width, endsInside: lengths[tool] > Math.max(330, width + 20) };
       });
       Ink.onEachFrame(tl, seconds, (t) => {
-        const drop = Ink.mix(30, 15, Ink.easeOut(Ink.during(t, finish, 0.15))); // makes room for the count
+        const drop = Ink.mix(30, 15, Ink.easeOut(Ink.during(t, finish, 0.15)));
         signs.forEach(({ sign, width, endsInside }, tool) => {
           const { x, y, tip } = laneAt(tool, t);
-          // Names run in front of their bar. The leaders' names move onto the bar once it is long enough.
           const isInside = endsInside && tip - x > width + 190;
           sign.style.transform = `translate(${isInside ? x + 140 : tip + 22}px, ${y + drop}px)`;
           sign.style.color = isInside ? (tool % 2 ? "var(--paper)" : "var(--overlap)") : "var(--blue)";

@@ -1,6 +1,3 @@
-// A small web page with the finished card and video, for this computer only.
-// It serves a fixed list of files, so nothing else in the folder can be opened through it.
-
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
@@ -48,14 +45,13 @@ const page = (hasVideo: boolean) => `<!doctype html>
 </body>
 </html>`;
 
-/** Sends a file, or the part of it that was asked for. Safari only plays video from a server that can send parts. */
+// Safari only plays video from a server that can send parts.
 function sendFile(request: IncomingMessage, response: ServerResponse, path: string, type: string): void {
   const { size } = statSync(path);
   const headers = { "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "no-store" };
   const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range ?? "");
   let start = 0, end = size - 1, status = 200;
   if (range && (range[1] || range[2])) {
-    // "bytes=-500" means the last 500.
     start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
     if (range[1] && range[2]) end = Math.min(end, Number(range[2]));
     if (start > end) {
@@ -66,7 +62,6 @@ function sendFile(request: IncomingMessage, response: ServerResponse, path: stri
   }
   response.writeHead(status, { ...headers, "Content-Length": end - start + 1, ...(status === 206 && { "Content-Range": `bytes ${start}-${end}/${size}` }) });
   if (request.method === "HEAD") response.end();
-  // A browser that skips ahead drops the connection, which is not a problem.
   else createReadStream(path, { start, end }).on("error", () => response.destroy()).pipe(response);
 }
 
@@ -78,7 +73,7 @@ export function resultsServer(folder: string): Server {
     "/text.ttf": [join(FONTS, "courier-prime", "700Bold", "CourierPrime_700Bold.ttf"), "font/ttf"],
   };
   return createServer((request, response) => {
-    // Another website can point its own name at this computer. Its requests carry that name, so they are refused.
+    // Stops other websites that point their own name at this computer.
     if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(request.headers.host ?? "")) return void response.writeHead(403).end();
     if (request.method !== "GET" && request.method !== "HEAD") return void response.writeHead(405).end();
     const path = request.url?.split("?")[0] ?? "";
@@ -91,7 +86,6 @@ export function resultsServer(folder: string): Server {
   });
 }
 
-/** Runs until the user stops it. */
 export async function showResults(folder: string, host: string, port: number): Promise<void> {
   if (!existsSync(join(folder, "card.png"))) throw new Error(`There is no card in ${folder} yet. Run cc-wrap first.`);
   const server = resultsServer(folder);

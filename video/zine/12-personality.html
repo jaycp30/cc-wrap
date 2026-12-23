@@ -23,11 +23,9 @@
       const tl = gsap.timeline({ paused: true });
       const rises = 1.05, smiles = 1.6;
 
-      // The cursor blinks as in scene 1. Later it blinks once more, and by then it is an eye.
       const blinks = [[0.25, 0.5], [0.75, 1], [4.3, 4.48]];
       Ink.paint(tl, seconds, document.getElementById("personality-ink"), (ctx, t) => {
         ctx.globalCompositeOperation = "multiply";
-        // The face nods a little, and is back in place when the share card takes it over.
         const nod = 12 * Math.sin((t - smiles) * 2.6) * Ink.during(t, smiles, 0.8) * (1 - Ink.during(t, seconds - 0.9, 0.8));
         const marks = { ...HOME, y: HOME.y + nod };
         const at = { ...marks, y: marks.y + 1120 * (1 - Ink.pop(Ink.during(t, rises, 0.55))) };

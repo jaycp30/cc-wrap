@@ -1,6 +1,3 @@
-// Models used in other tools on this computer. Each reader returns model, day and a count, and
-// returns nothing when the tool is not installed. No conversation text is read.
-
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +7,7 @@ import type { GuestRow } from "../types.ts";
 
 type Clock = (instant: string | number) => LocalTime;
 
-/** Queries a private copy, so we never lock or change a database another app is using. */
+// Works on a copy, so another app's database is never locked.
 function queryCopy(path: string, sql: string): Record<string, any>[] {
   const dir = mkdtempSync(join(tmpdir(), "cc-wrap-"));
   try {
@@ -30,11 +27,9 @@ function queryCopy(path: string, sql: string): Record<string, any>[] {
 
 export function readCodex(clock: Clock, root = join(homedir(), ".codex")): GuestRow[] {
   if (!existsSync(root)) return [];
-  // The file name carries a schema number, such as state_5.sqlite. Use the newest.
   const version = (f: string) => Number(f.match(/^state_(\d+)\.sqlite$/)?.[1] ?? -1);
   const file = readdirSync(root).filter((f) => version(f) >= 0).sort((a, b) => version(b) - version(a))[0];
   if (!file) return [];
-  // Threads with no tokens were opened but never answered.
   return queryCopy(join(root, file), "select model, created_at from threads where tokens_used > 0 and model is not null")
     .map((r) => ({ source: "Codex", model: String(r.model), day: clock(Number(r.created_at) * 1000).day, uses: 1 }));
 }

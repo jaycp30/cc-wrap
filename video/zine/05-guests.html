@@ -34,7 +34,7 @@
         ctx.globalCompositeOperation = "source-over";
         field(ctx, Ink.tide(1300, 1, 0.95, sway(t)));
         const dark = 0.8 * Ink.easeOut(Ink.during(t, 0.1, 0.8)) * (1 - Ink.during(t, leaves, 0.4));
-        ctx.globalCompositeOperation = "multiply"; // the second ink prints over the first
+        ctx.globalCompositeOperation = "multiply";
         if (dark > 0) shadow(ctx, (x, y) => ((y - 1500) / 520) * Ink.clamp(1 - x / Ink.W) * dark);
       });
 
@@ -52,9 +52,7 @@
 
         const lands = 0.3 + i * 0.2;
         tl.fromTo(badge, { opacity: 0, scale: 1.9, rotation: TILT[i] * 7 }, { opacity: 1, scale: 1, rotation: TILT[i], duration: 0.2, ease: "power3.in" }, lands);
-        // Each slap knocks the badge before it.
         if (i > 0) tl.to(`#guests-badge-${i - 1}`, { rotation: TILT[i - 1] * -0.6, duration: 0.08, ease: "power2.out" }, lands + 0.2);
-        // They peel off and drop, last one first.
         tl.to(badge, { y: 1700, rotation: TILT[i] * 9, duration: 0.36, ease: "power2.in" }, leaves + (badges.length - 1 - i) * 0.016);
       });
 

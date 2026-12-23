@@ -5,7 +5,6 @@
 <template>
   <style>
     #biggest-headline { top: 310px; }
-    /* The number sits in a box as big as the dot, so both turn around the same point. */
     #biggest-digits { position: absolute; margin: 0; text-align: center; color: var(--overlap); font-family: "Bowlby One"; letter-spacing: -0.03em; }
     #biggest-unit { top: 962px; font-size: 84px; white-space: nowrap; }
     #biggest-note { top: 1064px; width: 650px; }
@@ -25,7 +24,6 @@
       const tl = gsap.timeline({ paused: true });
       const leaves = seconds - 0.45, marks = 1.2;
 
-      // It rolls in without slipping: every radius travelled is one radian of turn.
       const FROM = -DOT.r - 20;
       const rollX = (t) => {
         const p = Ink.during(t, 0.08, 0.72);
@@ -53,7 +51,6 @@
           ctx.fillStyle = stamped ? Ink.RED : Ink.BLUE;
           ctx.fillRect(c.x - 62 * grow, c.y + falls - (height / 2) * grow, 124 * grow, height * grow);
         }
-        // A month has one marked day. A streak marks them all, which would be too many drops.
         const marked = cells.filter((c) => c.isMarked);
         if (marked.length === 1) splatter(ctx, marked[0].x, marked[0].y, 50, Ink.during(t, marks, 0.4), Ink.RED);
 

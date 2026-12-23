@@ -1,9 +1,4 @@
-// Copies everything the video needs into the project, so a render never touches the network.
-//   vendor/    third-party code and fonts, unmodified
-//   generated/ data made from the font and the made-up demo profile, and the soundtrack
-// Both folders are rebuilt from pinned npm packages, so neither is committed.
-// Usage: node prepare.mjs [stats.json] [folder]. The soundtrack follows that profile's scenes, or the demo's.
-// The folder is where vendor/ and generated/ go, for a render that works in its own copy of the project.
+// Usage: node prepare.mjs [stats.json] [folder]
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,8 +21,7 @@ const heading = "node_modules/@expo-google-fonts/bowlby-one/400Regular/BowlbyOne
 copyFileSync(at(heading), to("vendor/BowlbyOne_400Regular.ttf"));
 copyFileSync(at("node_modules/@expo-google-fonts/courier-prime/700Bold/CourierPrime_700Bold.ttf"), to("vendor/CourierPrime_700Bold.ttf"));
 
-// Three.js ships as modules only. Our scenes must set up synchronously, so wrap the parts
-// we use as one plain script that defines window.THREE.
+// Scenes set up synchronously, so Three.js has to be a plain script.
 await build({
   stdin: {
     contents: "export { BufferAttribute, BufferGeometry, NormalBlending, PerspectiveCamera, Points, Scene, ShaderMaterial, WebGLRenderer } from 'three';",
@@ -37,14 +31,11 @@ await build({
   outfile: to("vendor/three.global.min.js"),
 });
 
-// A script cannot wait for a font to load, so text is measured from widths baked here.
-// Digits are also baked as a grid of points, which the tokens scene gathers its dots into.
 const GRID = 56; // points per em, across and down
 const font = fontkit.openSync(at(heading));
 const em = font.unitsPerEm;
 const round = (n) => Number(n.toFixed(4));
 
-/** Flattens curves into straight segments, one closed polygon per contour. */
 function contours(path) {
   const shapes = [];
   let shape = [], x = 0, y = 0;
@@ -70,7 +61,6 @@ function contours(path) {
   return shapes;
 }
 
-/** Non-zero winding test, the fill rule fonts use. */
 function inside(shapes, px, py) {
   let winding = 0;
   for (const shape of shapes) {

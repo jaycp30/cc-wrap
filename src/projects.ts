@@ -1,5 +1,3 @@
-// Works out which project a working folder belongs to, so worktrees and subfolders count once.
-
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
@@ -10,10 +8,9 @@ export interface Project {
   isRepo: boolean;
 }
 
-/** Returns null for temporary folders, which are not projects. */
 export function projectFor(cwd: string): Project | null {
   if (!cwd || TEMP.test(cwd)) return null;
-  // Worktree folders are often deleted later, so go by the path and not only by what is on disk.
+  // Worktree folders are often deleted, so go by the path too.
   const start = cwd.replace(/\/\.claude\/worktrees\/.*$/, "");
   for (let dir = start; ; dir = dirname(dir)) {
     const git = join(dir, ".git");
@@ -22,7 +19,6 @@ export function projectFor(cwd: string): Project | null {
   }
 }
 
-/** In a linked worktree, .git is a file that points into the main checkout. */
 function mainCheckout(dir: string, gitFile: string): string {
   const target = readFileSync(gitFile, "utf8").match(/^gitdir:\s*(.+)$/m)?.[1]?.trim();
   const main = target && resolve(dir, target).match(/^(.*)\/\.git\/worktrees\/[^/]+$/)?.[1];

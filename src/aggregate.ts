@@ -1,5 +1,3 @@
-// Combines everything into stats.json. Pure: it reads no files, so every rule here is testable.
-
 import type { AliasBook } from "./aliases.ts";
 import { longestStreak, type LocalTime } from "./clock.ts";
 import { isAppTool, mcpServerId, modelName, publicMcp, publicSkill, publicSubagent, skillId, toolName } from "./names.ts";
@@ -7,7 +5,6 @@ import type { Project } from "./projects.ts";
 import { mergeReply } from "./scan.ts";
 import type { FileScan, GuestRow, GuestSource, GuestUse, ModelUse, MonthStats, Reply, Stats } from "./types.ts";
 
-/** One day from ~/.claude/stats-cache.json, used for days whose transcripts were deleted. */
 export interface SummaryDay {
   day: string;
   sessions: number;
@@ -26,8 +23,7 @@ export interface AggregateInput {
   book: AliasBook;
 }
 
-// Fewer calls than this in a month is a test, not use. Codex and Kiro rows are whole
-// conversations, so one is enough. The other two count single calls.
+// Codex and Kiro rows are whole conversations, so one is enough.
 const MIN_MONTHLY_USES: Record<GuestSource, number> = { Codex: 1, Kiro: 1, opencode: 5, Bedrock: 5 };
 
 const sum = <T>(items: T[], pick: (item: T) => number) => items.reduce((total, item) => total + pick(item), 0);
@@ -113,7 +109,6 @@ const yearFilter = ({ year, today }: AggregateInput) => (day: string) => day.sta
 
 interface Call { id: string; name: string; ts: string }
 
-/** Resumed sessions copy earlier calls, so each call id counts once. */
 function callsInYear(input: AggregateInput, calls: Call[]): Call[] {
   const inYear = yearFilter(input);
   return [...new Map(calls.map((c) => [c.id, c])).values()].filter((c) => inYear(input.clock(c.ts).day));
@@ -121,11 +116,9 @@ function callsInYear(input: AggregateInput, calls: Call[]): Call[] {
 
 interface Ranked { id: string; label: string | null; uses: number }
 
-/** The ten most used. A null label means the name is neither public nor approved by the user. */
 function topTen(input: AggregateInput, calls: Call[], idOf: (name: string) => string | null, publicName: (id: string) => string | null): Ranked[] {
   const used = callsInYear(input, calls).map((c) => idOf(c.name)).filter((id) => id !== null)
     .map((id) => ({ id, label: input.book.shownName(id) ?? publicName(id) }));
-  // One product can be set up under several names, so names with the same label count together.
   return [...groupBy(used, ({ id, label }) => (label === null ? `hidden:${id}` : `shown:${label}`)).values()]
     .map((group) => ({ ...group[0], uses: group.length }))
     .sort((a, b) => b.uses - a.uses || a.id.localeCompare(b.id))
@@ -141,7 +134,6 @@ function labelled(ranked: Ranked[], fallback: string): { name: string; uses: num
   return ranked.map(({ label, uses }) => ({ name: label ?? `${fallback} ${++hidden}`, uses }));
 }
 
-/** Real names behind the "Private" labels. For the user's own terminal only, never for an export. */
 export function hiddenNames(input: AggregateInput): { skills: string[]; mcpServers: string[]; subagents: string[] } {
   const hidden = (ranked: Ranked[]) => ranked.filter((r) => r.label === null).map((r) => r.id);
   return { skills: hidden(topSkills(input)), mcpServers: hidden(topMcpServers(input)), subagents: hidden(topSubagents(input)) };
@@ -159,13 +151,11 @@ function labelProjects(replies: DatedReply[], input: AggregateInput): { projects
     if (project?.isRepo) repos.add(`path:${project.path}`);
   }
 
-  // Several repositories of one client share an alias, so they count as one project.
   const groups = groupBy(replies.filter((r) => pathOf.get(r.cwd)), (r) => {
     const path = pathOf.get(r.cwd)!;
     const alias = input.book.aliasFor(path);
     return alias === null ? `path:${path}` : `alias:${alias}`;
   });
-  // Claude Code can run in any folder, so only repositories and aliased clients count as projects.
   const count = [...groups.keys()].filter((key) => key.startsWith("alias:") || repos.has(key)).length;
   let unnamed = 0;
   const projects = [...groups]
@@ -187,7 +177,6 @@ function monthStats(replies: DatedReply[], summary: SummaryDay[], guests: GuestR
   const months: MonthStats[] = [];
   const first = [...daysByMonth.keys()].sort()[0];
   const last = [...daysByMonth.keys()].sort().at(-1)!;
-  // Include quiet months in between, so a gap in the year stays visible.
   for (let month = first; month <= last; month = nextMonth(month)) {
     const own = repliesByMonth.get(month) ?? [];
     months.push({
@@ -222,7 +211,7 @@ function guestUse(rows: GuestRow[]): GuestUse[] {
   const real = [...groupBy(named, (r) => `${r.source}|${r.name}`).values()]
     .filter((group) => sum(group, (r) => r.uses) >= MIN_MONTHLY_USES[group[0].source])
     .flat();
-  // opencode can call Bedrock, so one day may appear in both. Counting distinct days avoids doubling it.
+  // opencode can call Bedrock, so a day may appear in both.
   return [...groupBy(real, (r) => r.name!)]
     .map(([name, group]) => ({
       name, days: new Set(group.map((r) => r.day)).size, sources: [...new Set(group.map((r) => r.source))].sort(),

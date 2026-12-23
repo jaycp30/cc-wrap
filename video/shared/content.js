@@ -1,8 +1,5 @@
-// What each scene says, for every style. No colours, fonts or positions belong here.
-// It turns stats.json into plain text and numbers, and picks the fallback when something is missing.
-// Loaded as an ordinary script in the video, and imported by the tests.
 (() => {
-  // Must match the storyboard and the slots in index.html. A test checks both.
+  // Must match the storyboard and the slots in index.html.
   const SCENES = [
     { id: "start", seconds: 3 },
     { id: "journey", seconds: 4 },
@@ -29,10 +26,9 @@
   const sum = (list, value) => list.reduce((total, item) => total + value(item), 0);
   const indexOfMax = (list) => list.indexOf(Math.max(...list));
 
-  /** 23322000 becomes { digits: "23.3", unit: "million" }: at most three figures. */
   function shortNumber(n) {
     for (const [size, unit] of [[1e12, "trillion"], [1e9, "billion"], [1e6, "million"], [1e3, "thousand"]]) {
-      // 0.9995 sends 999,950 to "1.0 million" instead of "1000 thousand".
+      // 0.9995 avoids "1000 thousand".
       if (n >= size * 0.9995) {
         const value = n / size;
         return { digits: value >= 99.95 ? String(Math.round(value)) : value.toFixed(1), unit };
@@ -43,8 +39,7 @@
 
   function start(stats) {
     const month = monthIndex(stats.period.from);
-    // The full stop is not in the text: it is the red dot that starts the story.
-    // \u00a0 keeps "in" on the same line as the month.
+    // \u00a0 keeps "in" on the month's line.
     return { headline: month === 0 ? `This was your ${stats.year}` : `It started in\u00a0${LONG[month]}` };
   }
 
@@ -67,18 +62,16 @@
       const caption = outputTokens < 100_000 ? "tokens. Every one counts." : "tokens. That is a lot of semicolons.";
       return { headline: "Claude wrote you", ...shortNumber(outputTokens), caption };
     }
-    // The caption finishes the headline's sentence here, so it can't be rewritten.
+    // The caption finishes the headline, so Claude can't replace it.
     return { fixed: true, headline: "You showed up on", digits: String(activeDays), unit: activeDays === 1 ? "day" : "days", caption: "with Claude Code this year." };
   }
 
-  /** 23322000 becomes "23.3M". Numbers under ten thousand stay whole. */
   function compact(n) {
     if (n < 10_000) return n.toLocaleString("en-US");
     const { digits, unit } = shortNumber(n);
     return digits.replace(/\.0$/, "") + { thousand: "K", million: "M", billion: "B", trillion: "T" }[unit];
   }
 
-  /** [3, 4, 5, 8] becomes "Apr to Jun, Sep". Runs of two stay as a list. */
   function monthList(indexes) {
     const runs = [];
     for (const i of indexes) {
@@ -89,14 +82,12 @@
     return runs.map((run) => (run.length > 2 ? `${short(run[0])} to ${short(run.at(-1))}` : run.map(short).join(", "))).join(", ");
   }
 
-  /** Adds up days per model name over the year, most days first. */
   function daysByName(uses) {
     const days = new Map();
     for (const { name, days: d } of uses) days.set(name, (days.get(name) ?? 0) + d);
     return [...days].map(([name, d]) => ({ name, days: d })).sort((a, b) => b.days - a.days || a.name.localeCompare(b.name));
   }
 
-  /** One block per model that led a month, in the order they took over. */
   function models(stats) {
     const MOST_BLOCKS = 6;
     const led = new Map();
@@ -118,7 +109,6 @@
     return { headline: all.length === 1 ? `${all[0].name} led your year` : `${SMALL[all.length]} models led your year`, blocks };
   }
 
-  /** Models from other companies. Claude used inside another tool is not a guest. */
   function guests(stats) {
     const MOST_BADGES = 6;
     const all = daysByName(stats.months.flatMap((m) => m.guests).filter((g) => !CLAUDE_MODEL.test(g.name)));
@@ -135,7 +125,6 @@
     };
   }
 
-  /** `squares` is what the calendar shows: how many days, the empty cells before them, and which are marked. */
   function biggestDay(stats) {
     if (!stats.busiestDay) {
       const { longestStreak } = stats.totals, days = Math.min(longestStreak, 35);
@@ -149,7 +138,6 @@
     const day = Number(date.slice(8, 10)), [year, month] = [Number(date.slice(0, 4)), monthIndex(date)];
     const weekdayOf = (d) => new Date(Date.UTC(year, month, d)).getUTCDay();
     const weekday = weekdayOf(day);
-    // Mondays and weekends are the surprising ones.
     const remark = weekday === 0 || weekday === 1 || weekday === 6 ? `On a ${WEEKDAYS[weekday]}, no less.` : `It was a ${WEEKDAYS[weekday]}.`;
     return {
       headline: "Your biggest day", digits: String(day), unit: LONG[month],
@@ -164,12 +152,10 @@
     return HOUR(from).half === HOUR(to).half ? `${HOUR(from).number} to ${oneHour(to)}` : `${oneHour(from)} to ${oneHour(to)}`;
   }
 
-  /** Bars around a clock: 24 hours, or 12 months when there is no hourly detail. `marked` are printed in red. */
   function rhythm(stats) {
     const { hours } = stats;
     if (Math.max(...hours) > 0) {
       const peak = indexOfMax(hours);
-      // The busiest three hours in a row that include the peak, so the headline and the red bars agree.
       const windows = [peak + 22, peak + 23, peak].map((h) => [h % 24, (h + 1) % 24, (h + 2) % 24]);
       const best = windows[indexOfMax(windows.map((w) => sum(w, (h) => hours[h])))];
       return {
@@ -196,10 +182,9 @@
     return { headline: `${first.name} came first`, caption, lanes };
   }
 
-  /** People can name their own skills and servers, so a name can be any length. */
   const shorten = (name) => (name.length > 26 ? `${name.slice(0, 24)}...` : name);
   const ranked = (list) => list.slice(0, 10).map(({ name, uses }, i) => ({ rank: i + 1, name: shorten(name), uses, label: compact(uses) }));
-  // Claude may replace these two headlines, so the note says what the list is. It always stays.
+  // Claude may replace the headline, so the note says what the list is.
   function skills({ skills: list }) {
     if (list.length === 0) return null;
     return { headline: `Your top ${plural(list.length, "skill")}`, note: `Top slash ${plural(list.length, "command")}. Pure skill.`, strips: ranked(list) };
@@ -216,11 +201,9 @@
     if (commits > 0) return say("Shipped together", commits, "commit", [pullRequests > 0 && `Plus ${count(pullRequests, "pull request")}.`, onProjects].filter(Boolean).join(" "));
     if (pullRequests > 0) return say("Shipped together", pullRequests, "pull request", onProjects);
     if (projects > 0) return say("You worked on", projects, "project", `Over ${count(sessions, "session")} with Claude.`);
-    // The caption finishes the headline's sentence here, so it can't be rewritten.
     return { fixed: true, ...say("You sat down for", sessions, "session", "with Claude Code this year.") };
   }
 
-  // The four parts of the day cover all 24 hours. The words follow "replies land".
   const DAY_PARTS = [
     { name: "Morning", when: "from 5 am to noon", hours: [5, 6, 7, 8, 9, 10, 11] },
     { name: "Afternoon", when: "from noon to 6 pm", hours: [12, 13, 14, 15, 16, 17] },
@@ -228,7 +211,6 @@
     { name: "Late-Night", when: "from 11 pm to 5 am", hours: [23, 0, 1, 2, 3, 4] },
   ];
 
-  /** The first rule that fits gives the second half of the name. */
   function personality(stats) {
     const { activeDays, longestStreak, projects, commitsWithClaude } = stats.totals;
     const kicker = "Your coding personality:";
@@ -267,9 +249,7 @@
     };
   }
 
-  // The one line per scene that the user, or Claude, may replace. Every other text states a fact or fits a drawing.
-  // `most` is how many characters fit, and `words` how many can be read before the line leaves: the strict check
-  // asks for about 0.36 s plus 0.23 s a word. `lead` stays in front of the line.
+  // most: characters that fit. words: how many can be read in time.
   const LINES = [
     { scene: "journey", field: "caption", most: 29, words: 6 },
     { scene: "tokens", field: "caption", most: 30, words: 7, lead: "tokens. " },
@@ -284,22 +264,19 @@
   ];
   const openLines = (content) => LINES.filter(({ scene }) => content[scene] && !content[scene].fixed);
 
-  /** The lines that can be replaced in this person's video, with what they say now. */
   function slots(stats) {
     const content = buildContent(stats);
     return openLines(content).map(({ scene, field, most, words, lead = "" }) => {
       const { headline, headlineFor, name, digits, total, unit, [field]: line } = content[scene];
-      // Everything on screen above the line, such as "Shipped together 212 commits".
       const above = [headline ?? headlineFor?.(stats.totals.activeDays) ?? name, digits ?? total?.toLocaleString("en-US"), unit, lead.trim()];
       return { scene, headline: field === "headline" ? "" : above.filter(Boolean).join(" "), line: line.slice(lead.length), most, words };
     });
   }
 
-  /** Short phrases a line may use, with their unit, so that nobody has to retype a number. */
   function facts(stats) {
     const { totals, busiestDay } = stats, content = buildContent(stats);
     const favourite = daysByName(stats.months.flatMap((m) => m.models)), visitors = content.guests?.badges ?? [];
-    // Only the real number one. If that name is hidden, the next one must not be called the top.
+    // If the top name is hidden, the next one must not be called the top.
     const topName = ([first]) => first && !first.name.startsWith("Private ") && first.name;
     const total = (n, word) => n > 0 && count(n, word);
     const known = {
@@ -328,10 +305,6 @@
     return Object.fromEntries(Object.entries(known).filter(([, value]) => value));
   }
 
-  /**
-   * Which scenes play, and when. A scene with nothing to say is left out and its seconds are dealt
-   * out one at a time to the scenes from "models" on, so the video stays 60 seconds and no scene drags.
-   */
   function schedule(content) {
     const shown = SCENES.filter((s) => content[s.id]).map((s) => ({ ...s }));
     const flexible = shown.slice(shown.findIndex((s) => s.id === "tokens") + 1);
@@ -341,7 +314,6 @@
     return shown.map((s) => { const start = at; at += s.seconds; return { ...s, start }; });
   }
 
-  /** `lines` replaces built-in text, as { scene: text }. src/captions.ts has checked it. */
   function buildContent(stats, lines = {}) {
     const content = {
       start: start(stats), journey: journey(stats), tokens: tokens(stats), models: models(stats), guests: guests(stats),

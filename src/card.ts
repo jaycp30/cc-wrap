@@ -1,5 +1,3 @@
-// Draws the still share card as SVG, then as PNG. Fonts are bundled, so it works with no network.
-
 import { createRequire } from "node:module";
 import { Resvg } from "@resvg/resvg-js";
 import type { Stats } from "./types.ts";
@@ -13,7 +11,7 @@ const SURFACE = "#101820";
 const INK = "#F4F1E8";
 const MUTED = "#A3AFB8";
 const RULE = "#2B3945";
-// Checked for colour blindness in this order on SURFACE. Models take them in order of appearance.
+// This order was checked for colour blindness.
 const MODEL_COLORS = ["#3987e5", "#d95926", "#199e70", "#c98500"];
 const EXTRA_COLOR = "#7B8791";
 
@@ -38,13 +36,11 @@ function text(x: number, y: number, content: string, { size, bold = false, fill 
   return `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${size}" font-weight="${bold ? 800 : 500}" fill="${fill}" text-anchor="${anchor}">${escapeXml(content)}</text>`;
 }
 
-/** Real rendered width, measured with the bundled font. */
 export function textWidth(content: string, size: number, bold = false): number {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="400">${text(0, 200, content, { size, bold })}</svg>`;
   return new Resvg(svg, { font }).getBBox()?.width ?? 0;
 }
 
-/** The largest size, up to max, at which the text fits. */
 function fitSize(content: string, max: number, width: number, bold = false): number {
   const actual = textWidth(content, max, bold);
   return actual <= width ? max : Math.floor((max * width) / actual);
@@ -52,7 +48,7 @@ function fitSize(content: string, max: number, width: number, bold = false): num
 
 export function compact(n: number): string {
   for (const [unit, suffix] of [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]] as const) {
-    // 999,950 rounds up to 1000.0K, so move to the next unit slightly early.
+    // 999,950 would round up to 1000.0K.
     if (n >= unit * 0.99995 && n >= 10_000) {
       const v = n / unit;
       return `${v >= 99.95 ? Math.round(v) : v.toFixed(1).replace(/\.0$/, "")}${suffix}`;
@@ -74,11 +70,9 @@ export function renderCardSvg(stats: Stats): string {
   const [from, to] = [stats.period.from, stats.period.to].map((day) => format(day, { day: "numeric", month: "short" }));
   add(text(WIDTH - MARGIN, 108, from === to ? from : `${from} to ${to}`, { size: 26, fill: MUTED, anchor: "end" }));
 
-  // Activity in January may simply continue from last year, so don't call it the start.
   const opening = stats.period.from.slice(5, 7) === "01" ? `This was my ${stats.year}.` : `It started in ${format(stats.period.from, { month: "long" })}.`;
   add(text(MARGIN, 226, opening, { size: fitSize(opening, 84, INNER - 10, true), bold: true }));
 
-  // Hero number. Days that survive only in the summary file have no token counts, so say so.
   const hero = totals.outputTokens > 0 ? compact(totals.outputTokens) : compact(totals.activeDays);
   const since = stats.detailSince ? ` since ${format(stats.detailSince, { day: "numeric", month: "long" })}` : "";
   const heroLabel = totals.outputTokens > 0 ? `tokens written by Claude${since}` : `active ${plural(totals.activeDays, "day")}`;
@@ -115,7 +109,6 @@ export function renderCardSvg(stats: Stats): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}"><rect width="${WIDTH}" height="${HEIGHT}" fill="${SURFACE}"/>${parts.join("")}</svg>`;
 }
 
-/** Columns show active days per month, coloured by the model used on the most days. */
 function modelChart(stats: Stats, top: number): string[] {
   const { months } = stats;
   const out = [text(MARGIN, top, "Days active each month, by most-used model", { size: 27, bold: true })];
@@ -134,7 +127,6 @@ function modelChart(stats: Stats, top: number): string[] {
     const x = MARGIN + i * slot;
     const h = Math.max(4, (m.activeDays / most) * barHeight);
     const r = Math.min(4, h / 2);
-    // Rounded at the data end only, square on the baseline.
     out.push(`<path d="M${x} ${base}v${-(h - r)}q0 ${-r} ${r} ${-r}h${width - 2 * r}q${r} 0 ${r} ${r}v${h - r}z" fill="${colorOf(leaders[i])}"/>`);
     out.push(text(x, base - h - 10, String(m.activeDays), { size: 22, fill: MUTED }));
     out.push(text(x, base + 30, format(`${m.month}-01`, { month: "short" }), { size: 23, fill: MUTED }));
@@ -166,7 +158,6 @@ const OTHERS = "Other models";
 const MAX_ROWS = 3;
 const labelWidth = (name: string) => textWidth(name, 25, true) + 22;
 
-/** Names each run of months under its first column. Returns null if the names would not all fit. */
 function runLabels(leaders: (string | null)[], slot: number): ModelLabel[] | null {
   if (new Set(leaders.filter((n) => n !== null)).size > MODEL_COLORS.length) return null;
   const rowEnds = Array<number>(MAX_ROWS).fill(0);
@@ -183,7 +174,6 @@ function runLabels(leaders: (string | null)[], slot: number): ModelLabel[] | nul
   return labels;
 }
 
-/** A plain legend: each coloured model once, and one shared entry for the rest. */
 function legendLabels(order: string[]): ModelLabel[] {
   const names = order.slice(0, MODEL_COLORS.length);
   if (order.length > names.length) names.push(OTHERS);
@@ -203,7 +193,6 @@ function legendLabels(order: string[]): ModelLabel[] {
 
 const CLAUDE_MODEL = /^(Opus|Sonnet|Haiku|Fable|Mythos) /;
 
-/** Models from other companies, most days used first. Claude used in another tool is left out. */
 export function topGuests(stats: Stats, count: number): string[] {
   const days = new Map<string, number>();
   for (const g of stats.months.flatMap((m) => m.guests)) if (!CLAUDE_MODEL.test(g.name)) days.set(g.name, (days.get(g.name) ?? 0) + g.days);

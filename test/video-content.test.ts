@@ -126,7 +126,6 @@ test("the video is always 60 seconds, whatever is missing", () => {
     const last = content.schedule.at(-1);
     assert.equal(last.start + last.seconds, 60);
     content.schedule.slice(1).forEach((s: any, i: number) => assert.equal(s.start, content.schedule[i].start + content.schedule[i].seconds));
-    // The first three scenes are timed to the frame and never stretch.
     assert.deepEqual(["start", "journey", "tokens"].map((id) => at(content, id).seconds), [3, 4, 5]);
   }
   const without = change((s) => { s.skills = []; });
@@ -171,6 +170,5 @@ test("facts leave out what is missing and never use a hidden name", () => {
   stats.busiestDay = null;
   const known = facts(stats);
   assert.deepEqual([known.top_mcp_server, known.sessions, known.first_month], ["GitHub", "1 session", "April"]);
-  // The most used skill is hidden here, so "pdf" must not be passed off as the top one.
   for (const gone of ["top_skill", "commits", "busiest_date", "busiest_date_replies"]) assert.ok(!(gone in known));
 });
