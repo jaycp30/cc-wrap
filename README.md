@@ -26,6 +26,9 @@ minutes. The results go to a new folder called `cc-wrap-output`: `stats.json`, `
 The first run downloads about 460 MB, which takes 1.8 GB of disk space. If you only want the card, use
 `bash run.sh --no-video`. `bash run.sh --help` lists the other options.
 
+The image is public on Amazon ECR: [gallery.ecr.aws/h1s5q4n8/cc-wrap](https://gallery.ecr.aws/h1s5q4n8/cc-wrap). `run.sh`
+downloads it for you, so you don't need to pull it or have an AWS account.
+
 ### Designs and music
 
 | Designs | Music |
@@ -197,6 +200,32 @@ some guidance from `hyperframes-animation` and `hyperframes-cli`. `handoff-promp
 
 [HyperFrames](https://www.npmjs.com/package/hyperframes) turns web pages into video. In those pages, GSAP moves things and
 Three.js draws the token dots. FFmpeg makes the MP4.
+
+## What's in this repository
+
+```text
+cc-wrap/
+├── run.sh            runs everything in Docker, and asks what it may read first
+├── Dockerfile        builds the image
+├── src/              reads your history, counts it, and makes the card and the page
+│   └── sources/      Codex, opencode, Kiro and Amazon Bedrock
+├── video/            the video
+│   ├── zine/         the 13 scenes
+│   ├── shared/       captions, timing, designs and music
+│   ├── stills/       pictures on the design buttons
+│   └── scripts/      prepares the video files, pictures and song previews
+├── test/             automated tests
+├── fixtures/         made-up stats for a demo
+├── scripts/          checks for private names before a push
+├── prompts/          instructions given to Claude for the video and captions
+└── docs/             a hands-on container exercise
+```
+
+The tests use made-up data. After `npm run setup`, run them with:
+
+```bash
+npm test
+```
 
 ## Licence
 
