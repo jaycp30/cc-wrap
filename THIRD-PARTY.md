@@ -7,7 +7,7 @@ cc-wrap itself is under the MIT licence. The image also contains the software be
 | Debian packages, including FFmpeg, x264 and Chromium | GPL, LGPL, BSD and others | `/usr/share/doc/<package>/copyright`. Source: see below. |
 | Node.js | MIT, with notices for its parts | `/usr/local/LICENSE`. Source: https://github.com/nodejs/node |
 | HyperFrames 0.10.63 | Apache-2.0 | `/usr/share/common-licenses/Apache-2.0`. Source: https://www.npmjs.com/package/hyperframes |
-| GSAP 3.15.1 | GSAP's own "no charge" licence, which is not open source | https://gsap.com/standard-license |
+| GSAP 3.15.1, and the copies of GSAP 3.14.2 and 3.15.0 inside HyperFrames | GSAP's own "no charge" licence, which is not open source. Copyright GreenSock, a Webflow product. | https://gsap.com/standard-license |
 | puppeteer-core and @puppeteer/browsers | Apache-2.0 | `/usr/share/common-licenses/Apache-2.0`. Source: https://github.com/puppeteer/puppeteer |
 | resvg-js 2.6.2 | MPL-2.0 | `/usr/share/common-licenses/MPL-2.0`. Source: https://github.com/yisibl/resvg-js |
 | libvips 1.3.5, as packaged for sharp | LGPL-3.0-or-later | `/usr/share/common-licenses/LGPL-3`. Source and build scripts: https://github.com/lovell/sharp-libvips |
