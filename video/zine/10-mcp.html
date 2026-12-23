@@ -5,6 +5,7 @@
 <template>
   <style>
     #mcp-headline { top: 310px; font-size: 68px; white-space: nowrap; }
+    #mcp-note { top: 394px; white-space: nowrap; }
     #mcp-names p { position: absolute; margin: 0; white-space: nowrap; color: var(--blue); }
     #mcp-names .mcp-uses { left: 122px; width: 80px; text-align: right; font: 700 36px/44px "Courier Prime"; }
     #mcp-names .mcp-name { left: 222px; font: 400 40px/44px "Bowlby One"; letter-spacing: -0.02em; font-kerning: none; }
@@ -14,16 +15,17 @@
     <canvas id="mcp-field" class="ink" width="1080" height="1920" data-layout-allow-overflow></canvas>
     <canvas id="mcp-cables" class="ink" width="1080" height="1920" data-layout-allow-overflow></canvas>
     <h1 id="mcp-headline" class="heading"></h1>
+    <p id="mcp-note" class="note"></p>
     <div id="mcp-names"></div>
   </div>
   <script>
     (() => {
       const scene = Ink.scene("mcp");
       if (!scene) return;
-      const { headline, cables, seconds, sway, prev } = scene;
+      const { headline, note, cables, seconds, sway, prev } = scene;
       const tl = gsap.timeline({ paused: true });
       const leaves = seconds - 0.45;
-      const SOCKET = 668, TOP = 470, PITCH = 78, OFF_SCREEN = 490;
+      const SOCKET = 668, TOP = 512, PITCH = 78, OFF_SCREEN = 490;
 
       // The top three plug in one by one, and the rest follow in a quick run.
       const landsAt = (i) => (i < 3 ? 0.42 + i * 0.36 : 1.14 + (i - 2) * 0.15);
@@ -96,7 +98,9 @@
       });
       Ink.setText("mcp-headline", headline).style.fontSize = `${Ink.fitLine(headline, 68, 760)}px`;
       Ink.stamp(tl, "#mcp-headline", 0.25);
-      Ink.wipe(tl, "#mcp-headline", leaves);
+      Ink.setText("mcp-note", note);
+      Ink.stamp(tl, "#mcp-note", 0.45);
+      Ink.wipe(tl, ["#mcp-headline", "#mcp-note"], leaves);
       window.__timelines["mcp"] = tl;
     })();
   </script>

@@ -199,8 +199,15 @@
   /** People can name their own skills and servers, so a name can be any length. */
   const shorten = (name) => (name.length > 26 ? `${name.slice(0, 24)}...` : name);
   const ranked = (list) => list.slice(0, 10).map(({ name, uses }, i) => ({ rank: i + 1, name: shorten(name), uses, label: compact(uses) }));
-  const skills = (stats) => (stats.skills.length ? { headline: stats.skills.length === 1 ? "Your top skill" : "Your top skills", strips: ranked(stats.skills) } : null);
-  const mcp = (stats) => (stats.mcpServers.length ? { headline: "Always plugged in", cables: ranked(stats.mcpServers) } : null);
+  // Claude may replace these two headlines, so the note says what the list is. It always stays.
+  function skills({ skills: list }) {
+    if (list.length === 0) return null;
+    return { headline: `Your top ${plural(list.length, "skill")}`, note: `Top slash ${plural(list.length, "command")}. Pure skill.`, strips: ranked(list) };
+  }
+  function mcp({ mcpServers: list }) {
+    if (list.length === 0) return null;
+    return { headline: "Always plugged in", note: `Top MCP ${plural(list.length, "server")}. No tip needed.`, cables: ranked(list) };
+  }
 
   function shipped(stats) {
     const { commitsWithClaude: commits, pullRequests, projects, sessions } = stats.totals;

@@ -107,6 +107,7 @@ Lanes swap places before settling into the true order. Fewer than five tools mea
 
 Counts skills typed as /name and skills Claude chose. Strips print from 10 up to 1, and number 1 is the largest.
 Fewer than ten skills means fewer strips, and none means the scene is skipped.
+The line under the headline, "Top slash commands. Pure skill.", says what the list is and can't be replaced.
 
 ## Frame 10 — Top 10 MCP servers
 
@@ -117,6 +118,7 @@ Fewer than ten skills means fewer strips, and none means the scene is skipped.
 - src: zine/10-mcp.html
 
 The top server plugs in first and the rest follow in order. Then current runs up the cables.
+Here the fixed line is "Top MCP servers. No tip needed."
 Servers that Claude's own apps start by themselves are left out. Same rules as skills when there are fewer or none.
 
 Names in this scene and the last one: well-known public names are shown. Any other appears as "Private skill 1" or

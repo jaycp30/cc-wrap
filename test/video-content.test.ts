@@ -136,7 +136,7 @@ test("the video is always 60 seconds, whatever is missing", () => {
 
 test("long names and large counts are cut to fit", () => {
   const { skills } = change((s) => { s.skills = [{ name: "a-skill-name-that-goes-on-and-on", uses: 21_840 }]; });
-  assert.deepEqual(skills, { headline: "Your top skill", strips: [{ rank: 1, name: "a-skill-name-that-goes-o...", uses: 21_840, label: "21.8K" }] });
+  assert.deepEqual(skills, { headline: "Your top skill", note: "Top slash command. Pure skill.", strips: [{ rank: 1, name: "a-skill-name-that-goes-o...", uses: 21_840, label: "21.8K" }] });
 });
 
 test("replaced lines land in their scene, and the rest stay as they were", () => {
@@ -145,6 +145,12 @@ test("replaced lines land in their scene, and the rest stay as they were", () =>
   assert.equal(changed.personality.reason, "It shows.");
   assert.equal(changed.tools.caption, plain.tools.caption);
   assert.deepEqual(changed.schedule, plain.schedule);
+});
+
+test("the skills and MCP scenes still say what they list when Claude replaces the headline", () => {
+  const { skills, mcp } = buildContent(demo, { skills: "Mostly pdf.", mcp: "GitHub never left." });
+  assert.deepEqual([skills.headline, skills.note], ["Mostly pdf.", "Top slash commands. Pure skill."]);
+  assert.deepEqual([mcp.headline, mcp.note], ["GitHub never left.", "Top MCP servers. No tip needed."]);
 });
 
 test("a line that finishes its headline's sentence, or has no scene, is not offered", () => {

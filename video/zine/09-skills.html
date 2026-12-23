@@ -5,6 +5,7 @@
 <template>
   <style>
     #skills-headline { top: 310px; }
+    #skills-note { top: 394px; white-space: nowrap; }
     #skills-strips p { position: absolute; margin: 0; white-space: nowrap; font: 700 38px/58px "Courier Prime"; color: var(--blue); }
     #skills-strips .skills-tape { height: 58px; box-sizing: border-box; padding: 0 18px; background: var(--blue); color: var(--paper); }
     #skills-strips .skills-tape.is-red { background: var(--red); color: var(--overlap); }
@@ -17,16 +18,17 @@
     <canvas id="skills-field" class="ink" width="1080" height="1920" data-layout-allow-overflow></canvas>
     <canvas id="skills-cable" class="ink" width="1080" height="1920" data-layout-allow-overflow></canvas>
     <h1 id="skills-headline" class="heading"></h1>
+    <p id="skills-note" class="note"></p>
     <div id="skills-strips" data-layout-allow-overflow></div>
   </div>
   <script>
     (() => {
       const scene = Ink.scene("skills");
       if (!scene) return;
-      const { headline, strips, seconds, sway, next } = scene;
+      const { headline, note, strips, seconds, sway, next } = scene;
       const tl = gsap.timeline({ paused: true });
       const leaves = seconds - 0.5;
-      const FIRST = { x: 122, y: 416, h: 92 }, PRINT = 0.24;
+      const FIRST = { x: 122, y: 464, h: 92 }, PRINT = 0.24;
 
       // Ten to four come out quickly. The last three each get a moment of their own.
       const prints = [];
@@ -39,7 +41,7 @@
       const pitch = strips.length > 1 ? Math.min(96, 684 / (strips.length - 1)) : 0;
       const tapes = strips.map(({ rank, name, label }) => {
         const isFirst = rank === 1, isRed = rank % 2 === 1;
-        const y = isFirst ? FIRST.y : 528 + (rank - 2) * pitch;
+        const y = isFirst ? FIRST.y : 576 + (rank - 2) * pitch;
         const text = isFirst ? `1. ${name}` : name;
         const size = isFirst ? Ink.fitLine(text, 64, 480) : Ink.fitMono(text, 38, 420);
         const width = Math.ceil(isFirst ? Ink.headingWidth(text, size) : text.length * size * 0.6) + 36;
@@ -80,7 +82,7 @@
         ctx.fillStyle = Ink.RED;
         if (next === "mcp") {
           const p = Ink.easeInOut(Ink.during(t, leaves, 0.45));
-          const h = Ink.mix(FIRST.h, 26, p), y = Ink.mix(FIRST.y + FIRST.h / 2, 470, p);
+          const h = Ink.mix(FIRST.h, 26, p), y = Ink.mix(FIRST.y + FIRST.h / 2, 512, p);
           ctx.fillRect(FIRST.x, y - h / 2, Ink.mix(width, Ink.W - FIRST.x, p), h);
         } else {
           ctx.fillRect(FIRST.x - 1000 * Ink.during(t, leaves, 0.4) ** 2, FIRST.y, width, FIRST.h);
@@ -89,7 +91,9 @@
 
       Ink.setText("skills-headline", headline).style.fontSize = `${Ink.fitLine(headline, 72, 760)}px`;
       Ink.stamp(tl, "#skills-headline", 0.1);
-      Ink.wipe(tl, "#skills-headline", leaves);
+      Ink.setText("skills-note", note);
+      Ink.stamp(tl, "#skills-note", 0.3);
+      Ink.wipe(tl, ["#skills-headline", "#skills-note"], leaves);
       window.__timelines["skills"] = tl;
     })();
   </script>
