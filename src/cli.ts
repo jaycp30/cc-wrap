@@ -35,6 +35,12 @@ function writeCard(stats: Stats, out: string, book: AliasBook): void {
   writeFileSync(join(out, "card.png"), svgToPng(svg));
 }
 
+function readStats(path: string): Stats {
+  const stats: Stats = JSON.parse(readFileSync(path, "utf8"));
+  if (stats.schemaVersion !== 2) throw new Error("This stats file was made by a different version. Create it again with npm start.");
+  return stats;
+}
+
 function readSummary(path: string): SummaryDay[] {
   if (!existsSync(path)) return [];
   const cache = JSON.parse(readFileSync(path, "utf8"));
@@ -63,8 +69,7 @@ async function main(): Promise<void> {
 
   if (positionals[0] === "card") {
     if (!values.stats) throw new Error("Add --stats <file> to say which stats to draw.");
-    const stats: Stats = JSON.parse(readFileSync(values.stats, "utf8"));
-    if (stats.schemaVersion !== 1) throw new Error("This stats file was made by a different version. Create it again.");
+    const stats = readStats(values.stats);
     writeCard(stats, out, book);
     return console.log(`Card saved to ${join(out, "card.png")}`);
   }

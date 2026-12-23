@@ -121,7 +121,7 @@ test("the video is always 60 seconds, whatever is missing", () => {
     (s: Stats) => { s.mcpServers = []; },
     (s: Stats) => { s.tools = []; },
   ];
-  for (let mask = 0; mask < 16; mask++) {
+  for (let mask = 0; mask < 1 << drop.length; mask++) {
     const content = change((s) => drop.forEach((edit, i) => { if (mask & (1 << i)) edit(s); }));
     const last = content.schedule.at(-1);
     assert.equal(last.start + last.seconds, 60);

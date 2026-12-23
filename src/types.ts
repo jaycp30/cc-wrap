@@ -29,7 +29,7 @@ export interface MonthStats {
 }
 
 export interface Stats {
-  schemaVersion: 1;
+  schemaVersion: 2;
   year: number;
   period: { from: string; to: string };
   /** Set when the earliest days came from Claude Code's summary file, which has no reply or token detail. */

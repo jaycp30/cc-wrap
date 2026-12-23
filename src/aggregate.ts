@@ -80,7 +80,7 @@ export function aggregate(input: AggregateInput): Stats {
   const { projects, count: projectCount } = labelProjects(replies, input);
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     year,
     period: { from: days[0], to: days[days.length - 1] },
     detailSince: summary.some((s) => firstDetail === null || s.day < firstDetail) ? firstDetail : null,
