@@ -6,7 +6,7 @@ arc: Start → Growth → Scale → Who helped → Peak → Habits → Output �
 audience: one Claude Code user, then the friends they send it to
 mode: collaborative
 style: two-ink-zine
-sound: none
+sound: mallets, bass and drums at 120 bpm, written in code by shared/score.js; the story must still work on mute
 ---
 
 The thread is a command prompt, `> _`. It blinks in frame 1 and becomes the winking face in frame 12.

@@ -25,6 +25,9 @@ To make the video again from saved stats:
 npm start -- video --stats output/stats.json
 ```
 
+The music is written in code (`video/shared/score.js`), so it has no licence to worry about and its beat always lands on
+the scene changes. The story also works on mute.
+
 ## Captions written by Claude
 
 The video has built-in captions. To let Claude write its own version of ten of them:
@@ -123,7 +126,7 @@ your own AWS account for call counts. That uses the AWS CLI and your login, and 
 |---|---|
 | Days, sessions, tokens, models | `~/.claude/projects`, counting each reply once |
 | Older days | `~/.claude/stats-cache.json`, which has no token detail |
-| Commits | Your local git repositories: your commits that Claude co-authored |
+| Commits | Your local git repositories: your commits that name Claude as co-author, or that Claude made in a session |
 | Pull requests | Links recorded in Claude Code sessions |
 | Other models | Codex, opencode and Kiro history on this computer, and optionally Amazon Bedrock |
 

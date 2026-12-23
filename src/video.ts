@@ -50,7 +50,10 @@ export async function renderVideo(stats: Stats, lines: Lines, target: string): P
     const variables = join(work, "variables.json");
     // The template takes text variables only, so both travel as JSON inside a string.
     writeFileSync(variables, JSON.stringify({ stats: JSON.stringify(stats), lines: JSON.stringify(lines) }));
-    await run(process.execPath, [join("scripts", "prepare.mjs")]);
+    // The soundtrack is made before the render, so it needs the stats too: skipped scenes move the cuts.
+    const profile = join(work, "stats.json");
+    writeFileSync(profile, JSON.stringify(stats));
+    await run(process.execPath, [join("scripts", "prepare.mjs"), profile]);
     await run(RENDERER, ["render", ".", "--strict-variables", "--variables-file", variables, "--output", unfinished]);
     renameSync(unfinished, target);
   } finally {

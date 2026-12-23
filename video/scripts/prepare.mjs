@@ -1,12 +1,15 @@
 // Copies everything the video needs into the project, so a render never touches the network.
 //   vendor/    third-party code and fonts, unmodified
-//   generated/ data made from the font and from the made-up demo profile
+//   generated/ data made from the font and the made-up demo profile, and the soundtrack
 // Both folders are rebuilt from pinned npm packages, so neither is committed.
+// Usage: node prepare.mjs [stats.json]. The soundtrack follows that profile's scenes, or the demo's.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import * as fontkit from "fontkit";
+import "../shared/content.js";
+import { compose, toWav } from "../shared/score.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const at = (...parts) => join(root, ...parts);
@@ -99,6 +102,9 @@ writeFileSync(at("generated/heading-font.js"), `window.HEADING_FONT = ${JSON.str
 
 const demo = JSON.parse(readFileSync(at("../fixtures/demo.json"), "utf8"));
 writeFileSync(at("generated/demo-stats.js"), `window.DEMO_STATS = ${JSON.stringify(demo)};\n`);
+
+const stats = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], "utf8")) : demo;
+writeFileSync(at("generated/score.wav"), toWav(compose(CCWrap.buildContent(stats).schedule)));
 
 const counts = Object.entries(points).map(([char, p]) => `${char}:${p.length / 2}`).join(" ");
 console.log(`Prepared vendor/ and generated/. Points per digit: ${counts}`);
