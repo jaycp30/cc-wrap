@@ -2,9 +2,10 @@
 //   vendor/    third-party code and fonts, unmodified
 //   generated/ data made from the font and the made-up demo profile, and the soundtrack
 // Both folders are rebuilt from pinned npm packages, so neither is committed.
-// Usage: node prepare.mjs [stats.json]. The soundtrack follows that profile's scenes, or the demo's.
+// Usage: node prepare.mjs [stats.json] [folder]. The soundtrack follows that profile's scenes, or the demo's.
+// The folder is where vendor/ and generated/ go, for a render that works in its own copy of the project.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import * as fontkit from "fontkit";
@@ -12,16 +13,18 @@ import "../shared/content.js";
 import { compose, toWav } from "../shared/score.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const target = process.argv[3] ? resolve(process.argv[3]) : root;
 const at = (...parts) => join(root, ...parts);
+const to = (...parts) => join(target, ...parts);
 for (const dir of ["vendor", "generated"]) {
-  rmSync(at(dir), { recursive: true, force: true });
-  mkdirSync(at(dir));
+  rmSync(to(dir), { recursive: true, force: true });
+  mkdirSync(to(dir));
 }
 
-copyFileSync(at("node_modules/gsap/dist/gsap.min.js"), at("vendor/gsap.min.js"));
+copyFileSync(at("node_modules/gsap/dist/gsap.min.js"), to("vendor/gsap.min.js"));
 const heading = "node_modules/@expo-google-fonts/bowlby-one/400Regular/BowlbyOne_400Regular.ttf";
-copyFileSync(at(heading), at("vendor/BowlbyOne_400Regular.ttf"));
-copyFileSync(at("node_modules/@expo-google-fonts/courier-prime/700Bold/CourierPrime_700Bold.ttf"), at("vendor/CourierPrime_700Bold.ttf"));
+copyFileSync(at(heading), to("vendor/BowlbyOne_400Regular.ttf"));
+copyFileSync(at("node_modules/@expo-google-fonts/courier-prime/700Bold/CourierPrime_700Bold.ttf"), to("vendor/CourierPrime_700Bold.ttf"));
 
 // Three.js ships as modules only. Our scenes must set up synchronously, so wrap the parts
 // we use as one plain script that defines window.THREE.
@@ -31,7 +34,7 @@ await build({
     resolveDir: root,
   },
   bundle: true, minify: true, format: "iife", globalName: "THREE", legalComments: "inline",
-  outfile: at("vendor/three.global.min.js"),
+  outfile: to("vendor/three.global.min.js"),
 });
 
 // A script cannot wait for a font to load, so text is measured from widths baked here.
@@ -98,13 +101,13 @@ for (const char of "0123456789.,") {
 }
 widths["\u00a0"] = widths[" "];
 const metrics = { grid: GRID, ascent: round(font.ascent / em), descent: round(-font.descent / em), widths, points };
-writeFileSync(at("generated/heading-font.js"), `window.HEADING_FONT = ${JSON.stringify(metrics)};\n`);
+writeFileSync(to("generated/heading-font.js"), `window.HEADING_FONT = ${JSON.stringify(metrics)};\n`);
 
 const demo = JSON.parse(readFileSync(at("../fixtures/demo.json"), "utf8"));
-writeFileSync(at("generated/demo-stats.js"), `window.DEMO_STATS = ${JSON.stringify(demo)};\n`);
+writeFileSync(to("generated/demo-stats.js"), `window.DEMO_STATS = ${JSON.stringify(demo)};\n`);
 
 const stats = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], "utf8")) : demo;
-writeFileSync(at("generated/score.wav"), toWav(compose(CCWrap.buildContent(stats).schedule)));
+writeFileSync(to("generated/score.wav"), toWav(compose(CCWrap.buildContent(stats).schedule)));
 
 const counts = Object.entries(points).map(([char, p]) => `${char}:${p.length / 2}`).join(" ");
 console.log(`Prepared vendor/ and generated/. Points per digit: ${counts}`);

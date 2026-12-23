@@ -2,7 +2,7 @@
 // (a renderer and a browser), so people who only want the card don't have to install them.
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -11,6 +11,8 @@ import type { Stats } from "./types.ts";
 
 const VIDEO_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "video");
 const RENDERER = join(VIDEO_DIR, "node_modules", ".bin", "hyperframes");
+/** The parts of the template a render reads. Everything else is made by scripts/prepare.mjs. */
+const TEMPLATE = ["index.html", "shared", "zine"];
 
 /** Why the video can't be made here, or null if it can. */
 export function videoProblem(videoDir = VIDEO_DIR): string | null {
@@ -44,7 +46,7 @@ export async function renderVideo(stats: Stats, lines: Lines, target: string): P
   const problem = videoProblem();
   if (problem) throw new Error(problem);
   const work = mkdtempSync(join(tmpdir(), "cc-wrap-"));
-  // Rendered beside the target and renamed at the end, so a failed run never leaves half a video.
+  // Copied under another name and renamed at the end, so a failed run never leaves half a video.
   const unfinished = target.replace(/\.mp4$/, ".unfinished.mp4");
   try {
     const variables = join(work, "variables.json");
@@ -53,8 +55,14 @@ export async function renderVideo(stats: Stats, lines: Lines, target: string): P
     // The soundtrack is made before the render, so it needs the stats too: skipped scenes move the cuts.
     const profile = join(work, "stats.json");
     writeFileSync(profile, JSON.stringify(stats));
-    await run(process.execPath, [join("scripts", "prepare.mjs"), profile]);
-    await run(RENDERER, ["render", ".", "--strict-variables", "--variables-file", variables, "--output", unfinished]);
+    // Every render gets its own copy of the template. Two runs can't disturb each other, and the
+    // app's own folder is never written to, so it can be read-only in a container.
+    const project = join(work, "video");
+    for (const part of TEMPLATE) cpSync(join(VIDEO_DIR, part), join(project, part), { recursive: true });
+    await run(process.execPath, [join("scripts", "prepare.mjs"), profile, project]);
+    await run(RENDERER, ["render", project, "--strict-variables", "--variables-file", variables, "--output", join(work, "video.mp4")]);
+    // The renderer keeps its working files beside its output, so the target folder only gets the result.
+    copyFileSync(join(work, "video.mp4"), unfinished);
     renameSync(unfinished, target);
   } finally {
     rmSync(work, { recursive: true, force: true });
