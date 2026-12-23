@@ -1,10 +1,11 @@
 #!/usr/bin/env -S node --disable-warning=ExperimentalWarning
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { aggregate, hiddenNames, type AggregateInput, type SummaryDay } from "./aggregate.ts";
 import { AliasBook, assertNoLeaks, assertStatsSafe, DEFAULT_ALIAS_PATH, loadAliasConfig } from "./aliases.ts";
+import { askClaude, checkLines, fingerprint, finishLines, systemPrompt, TONES, userPrompt, type Lines, type Tone } from "./captions.ts";
 import { compact, renderCardSvg, svgToPng } from "./card.ts";
 import { localClock } from "./clock.ts";
 import { countCommits } from "./git.ts";
@@ -13,16 +14,22 @@ import { listTranscripts, scanAll } from "./scan.ts";
 import { readBedrock } from "./sources/bedrock.ts";
 import { readCodex, readKiro, readOpencode } from "./sources/local-tools.ts";
 import type { GuestRow, Stats } from "./types.ts";
+import { renderVideo, videoProblem, videoText } from "./video.ts";
 
 const HELP = `Your year in Claude Code, from the history on this computer.
 
-  cc-wrap [options]            read history, write stats.json and card.png
-  cc-wrap card --stats <file>  draw the card from an existing stats.json
+  cc-wrap [options]             read history, write stats.json, card.png and video.mp4
+  cc-wrap card --stats <file>   draw the card from an existing stats.json
+  cc-wrap video --stats <file>  make the video from an existing stats.json
 
 Options
   --year <yyyy>             year to cover (default: this year, or last year in January)
   --out <folder>            where to write files (default: output)
   --aliases <file>          alias list (default: ~/.config/cc-wrap/aliases.json)
+  --ai-captions             let Claude rewrite the video's captions, through your own Claude Code login
+  --tone <name>             how those captions sound: warm (default), dry or hype
+  --captions <file>         with "video": use the captions in this file, such as an edited captions.json
+  --no-video                skip the video, which takes about a minute
   --claude-only             leave out models used in other tools
   --bedrock-region <name>   also count Bedrock calls in this AWS region, using your AWS login
   --time-zone <name>        such as Asia/Tokyo (default: this computer's)
@@ -33,6 +40,48 @@ function writeCard(stats: Stats, out: string, book: AliasBook): void {
   assertNoLeaks("the card", svg, book.terms);
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "card.png"), svgToPng(svg));
+}
+
+interface CaptionChoice { file?: string; ai: boolean; tone: Tone; statsFile: string }
+
+/** Lines that replace the built-in ones. If Claude can't be reached, the built-in ones all stay. */
+async function captionLines(stats: Stats, out: string, book: AliasBook, choice: CaptionChoice): Promise<Lines> {
+  if (!choice.file && !choice.ai) return {};
+  const { slots, facts } = await videoText(stats);
+  if (choice.file) return checkLines(JSON.parse(readFileSync(choice.file, "utf8")), slots, facts, book.terms);
+
+  const prompt = userPrompt(slots, facts);
+  assertNoLeaks("the caption request", prompt, book.terms);
+  console.log("Asking Claude for captions. Only totals and names the video may show are sent.");
+  let reply: Record<string, unknown>;
+  try {
+    reply = await askClaude(systemPrompt(choice.tone), prompt, slots);
+  } catch (error) {
+    console.warn(`Using the built-in captions: ${(error as Error).message}.`);
+    return {};
+  }
+  const { lines, dropped } = finishLines(reply, slots, facts, book.terms);
+  for (const reason of dropped) console.warn(`Kept a built-in caption. ${reason}.`);
+  // The whole set is saved, also the built-in ones, so any of them can be edited.
+  const all = { madeFor: fingerprint(slots, facts), ...Object.fromEntries(slots.map((s) => [s.scene, lines[s.scene] ?? s.line])) };
+  const path = join(out, "captions.json");
+  // The older file may hold the user's own edits.
+  if (existsSync(path)) renameSync(path, join(out, "captions.previous.json"));
+  writeFileSync(path, `${JSON.stringify(all, null, 2)}\n`);
+  console.log(`Captions saved to ${path}. Edit them, then run: npm start -- video --stats ${choice.statsFile} --captions ${path}`);
+  return lines;
+}
+
+async function writeVideo(stats: Stats, out: string, book: AliasBook, choice: CaptionChoice): Promise<void> {
+  // Saved stats may be older than the alias file. Project labels are left out because the video never shows them.
+  assertStatsSafe({ ...stats, projects: [] }, book);
+  const problem = videoProblem();
+  if (problem) throw new Error(problem);
+  mkdirSync(out, { recursive: true });
+  const lines = await captionLines(stats, out, book, choice);
+  console.log("Making the video. This takes about a minute...");
+  await renderVideo(stats, lines, join(out, "video.mp4"));
+  console.log(`Video saved to ${join(out, "video.mp4")}`);
 }
 
 function readStats(path: string): Stats {
@@ -56,6 +105,10 @@ async function main(): Promise<void> {
       out: { type: "string", default: "output" },
       aliases: { type: "string", default: DEFAULT_ALIAS_PATH },
       stats: { type: "string" },
+      "ai-captions": { type: "boolean", default: false },
+      tone: { type: "string", default: "warm" },
+      captions: { type: "string" },
+      "no-video": { type: "boolean", default: false },
       "claude-only": { type: "boolean", default: false },
       "bedrock-region": { type: "string" },
       "time-zone": { type: "string", default: Intl.DateTimeFormat().resolvedOptions().timeZone },
@@ -66,10 +119,16 @@ async function main(): Promise<void> {
   const out = resolve(values.out);
   const config = loadAliasConfig(resolve(values.aliases));
   const book = new AliasBook(config);
+  if (!Object.hasOwn(TONES, values.tone)) throw new Error(`"${values.tone}" is not a tone. Choose ${Object.keys(TONES).join(", ")}.`);
+  if (values.captions && values["ai-captions"]) throw new Error("Use --captions or --ai-captions, not both.");
+  if (values.captions && positionals[0] !== "video") throw new Error('--captions only works with "video", because the lines belong to saved stats.');
+  if (values["ai-captions"] && (values["no-video"] || positionals[0] === "card")) throw new Error("--ai-captions needs the video, because that is where captions appear.");
+  const choice: CaptionChoice = { file: values.captions, ai: values["ai-captions"], tone: values.tone as Tone, statsFile: resolve(values.stats ?? join(out, "stats.json")) };
 
-  if (positionals[0] === "card") {
+  if (positionals[0] === "card" || positionals[0] === "video") {
     if (!values.stats) throw new Error("Add --stats <file> to say which stats to draw.");
     const stats = readStats(values.stats);
+    if (positionals[0] === "video") return writeVideo(stats, out, book, choice);
     writeCard(stats, out, book);
     return console.log(`Card saved to ${join(out, "card.png")}`);
   }
@@ -140,6 +199,12 @@ async function main(): Promise<void> {
   if (subagents.length > 0) console.log(`Shown as "Private sub-agent": ${subagents.join(", ")}`);
   if (skills.length + mcpServers.length + subagents.length > 0) console.log(`To show a name, add it to "showNames" in ${resolve(values.aliases)}`);
   console.log(`Saved stats.json and card.png in ${out}`);
+
+  // The video comes last, so a problem here never costs the user their stats or card.
+  if (values["no-video"]) return;
+  const problem = videoProblem();
+  if (problem) console.warn(`No video yet. ${problem}`);
+  else await writeVideo(stats, out, book, choice);
 }
 
 main().catch((error: Error) => {

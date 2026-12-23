@@ -138,3 +138,32 @@ test("long names and large counts are cut to fit", () => {
   const { skills } = change((s) => { s.skills = [{ name: "a-skill-name-that-goes-on-and-on", uses: 21_840 }]; });
   assert.deepEqual(skills, { headline: "Your top skill", strips: [{ rank: 1, name: "a-skill-name-that-goes-o...", uses: 21_840, label: "21.8K" }] });
 });
+
+test("replaced lines land in their scene, and the rest stay as they were", () => {
+  const plain = buildContent(demo), changed = buildContent(demo, { tokens: "Not bad.", personality: "It shows.", nonsense: "x" });
+  assert.equal(changed.tokens.caption, "tokens. Not bad.");
+  assert.equal(changed.personality.reason, "It shows.");
+  assert.equal(changed.tools.caption, plain.tools.caption);
+  assert.deepEqual(changed.schedule, plain.schedule);
+});
+
+test("a line that finishes its headline's sentence, or has no scene, is not offered", () => {
+  const { slots } = (globalThis as any).CCWrap;
+  const offered = (edit: (s: Stats) => void) => { const copy = structuredClone(demo); edit(copy); return slots(copy).map((s: any) => s.scene); };
+  assert.equal(offered(() => {}).length, 10);
+  assert.ok(!offered((s) => { s.totals.outputTokens = 0; }).includes("tokens"));
+  assert.ok(!offered((s) => { s.skills = []; }).includes("skills"));
+  assert.ok(!offered((s) => { Object.assign(s.totals, { commitsWithClaude: null, pullRequests: 0, projects: 0 }); }).includes("shipped"));
+  for (const s of slots(demo)) assert.ok(s.line.length <= s.most, `${s.scene} must fit its own limit`);
+});
+
+test("facts leave out what is missing and never use a hidden name", () => {
+  const { facts } = (globalThis as any).CCWrap;
+  const stats = structuredClone(demo);
+  stats.skills = [{ name: "Private skill 1", uses: 9 }, { name: "pdf", uses: 2 }];
+  Object.assign(stats.totals, { commitsWithClaude: null, sessions: 1 });
+  stats.busiestDay = null;
+  const known = facts(stats);
+  assert.deepEqual([known.top_public_skill, known.sessions, known.first_month], ["pdf", "1 session", "April"]);
+  for (const gone of ["commits", "busiest_date", "busiest_date_replies"]) assert.ok(!(gone in known));
+});

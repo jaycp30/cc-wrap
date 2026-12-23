@@ -34,3 +34,10 @@ Tick an item only after explaining it out loud without looking at the code.
 - [ ] Why a skipped scene can change the other scenes' lengths but never the 60-second total (`schedule` in `video/shared/content.js`)
 - [ ] How two scenes hand over without overlapping, using the red dot from scene 6 to 7 as the example (`video/zine/clock.js`)
 - [ ] Why the test profiles found problems that the demo profile hid
+- [ ] Why bad stats must stop the video instead of falling back to the demo profile
+
+## AI captions
+
+- [ ] Why Claude writes `{{commits}}` and never the number itself
+- [ ] Why one bad line is dropped, but a mistake in an edited `captions.json` stops the run
+- [ ] Why the call goes through the `claude` command, and what each of its flags prevents (`askClaude` in `src/captions.ts`)

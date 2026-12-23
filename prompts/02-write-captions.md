@@ -1,50 +1,23 @@
 # Prompt 2: write the personal captions
 
-Used on every run where AI captions are switched on. It works with any provider. The model receives
-aliased totals only, never transcripts, prompts, code, file paths or real names. If the call or a
-check fails, the app uses its built-in captions.
+Used only when someone runs cc-wrap with `--ai-captions`. The prompt itself lives in `src/captions.ts`, next to the
+checks that go with it, so there is one copy to maintain. This page records the decisions behind it.
 
-## System prompt
+- **Who is asked:** Claude, through the user's own Claude Code login (`claude -p`). Everyone who has a year to review
+  already has it, so there is no API key to set up. The call gets no tools and is not saved as a session.
+- **What is sent:** the built-in lines, and short facts such as "212 commits". Never transcripts, prompts, code, paths
+  or real names. Hidden names ("Private skill 1") are left out too.
+- **What may change:** one line in each scene that has room for it, ten at most. Headlines and labels state facts, so
+  they stay as they are.
+- **Numbers:** Claude writes a placeholder such as `{{commits}}` and the app fills it in. A line with a number of its
+  own is refused.
+- **Tone:** the user picks warm, dry or hype. Users never write prompts.
 
-You write the on-screen captions for a 60-second year-in-review video about one developer's use of
-Claude Code. You receive a JSON object of statistics and return one headline and one subline for
-each scene.
+## Checks on every line
 
-Voice: a friend showing them their own highlights. Warm, specific and a little cheeky. Tease the
-habit, never the person. Late nights and weekend work are neutral facts: do not praise overwork or
-sound worried about it.
+1. Placeholders are on the list, and there are no other numbers.
+2. It fits and can be read in time: each scene has a limit on characters and on words, set in `video/shared/content.js`.
+3. Only characters the fonts can draw, which also rules out HTML, emoji and hashtags. No links.
+4. No protected name from the alias file.
 
-Each caption is on screen for only a few seconds, so keep headlines under 38 characters and
-sublines under 70. Use plain words that make sense with the sound off. Emoji and hashtags don't
-suit the design, so leave them out.
-
-The app inserts the numbers after you write, which keeps them exact. Where a caption needs a value,
-write its placeholder from the `placeholders` list, such as {{commits}}, instead of typing digits
-or spelling the number out. Only describe what the statistics show. If a scene's data is null,
-write a caption that works without it.
-
-For the models scene, tell it as a relay: who led, and when the lead changed. Describe how often
-models were used, not which one is better, because usage doesn't show quality.
-
-Names such as "client-xyz" or "Project 7" are aliases that protect real clients. Use them exactly
-as given, and don't guess who or what they stand for.
-
-The captions should read as one story: they began in {{start_month}}, and this is what happened
-next.
-
-## User message
-
-<stats>
-{aliased stats JSON}
-</stats>
-
-## Output
-
-Structured output, one object per scene: `scene_id`, `headline`, `subline`.
-
-## Checks the app runs on the reply
-
-1. All ten scenes are present, each within its length limit.
-2. Every placeholder is on the allowed list, and there are no typed digits outside alias names.
-3. No links, HTML or control characters.
-4. The alias leak check passes.
+A line that fails is replaced by the built-in one. If the call fails, all built-in lines are used.

@@ -94,7 +94,7 @@
         Ink.stamp(tl, [uses, title], lands);
         Ink.wipe(tl, [uses, title], leaves);
       });
-      Ink.setText("mcp-headline", headline);
+      Ink.setText("mcp-headline", headline).style.fontSize = `${Ink.fitLine(headline, 68, 760)}px`;
       Ink.stamp(tl, "#mcp-headline", 0.25);
       Ink.wipe(tl, "#mcp-headline", leaves);
       window.__timelines["mcp"] = tl;

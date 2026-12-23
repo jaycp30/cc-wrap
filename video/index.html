@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-composition-variables='[{"id":"stats","type":"string","label":"stats.json as text (empty uses the made-up demo)","default":""}]'>
+<html lang="en" data-composition-variables='[{"id":"stats","type":"string","label":"stats.json as text (empty uses the made-up demo)","default":""},{"id":"lines","type":"string","label":"captions.json as text (empty uses the built-in lines)","default":""}]'>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=1080, height=1920" />
@@ -36,8 +36,8 @@
     window.__timelines = window.__timelines || {};
     window.__timelines["main"] = gsap.timeline({ paused: true });
     // Runs before any scene mounts. Scenes read window.CONTENT and never see the raw stats.
-    const { stats } = window.__hyperframes?.getVariables?.() ?? {};
-    window.CONTENT = CCWrap.buildContent(stats ? JSON.parse(stats) : window.DEMO_STATS);
+    const { stats, lines } = window.__hyperframes?.getVariables?.() ?? {};
+    window.CONTENT = CCWrap.buildContent(stats ? JSON.parse(stats) : window.DEMO_STATS, lines ? JSON.parse(lines) : {});
     // The slots above fit a full profile. Here they follow this one: skipped scenes go, the others stretch.
     for (const { id } of CCWrap.SCENES) {
       const slot = document.getElementById(`scene-${id}`), planned = CONTENT.schedule.find((s) => s.id === id);

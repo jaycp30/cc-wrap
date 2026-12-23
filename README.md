@@ -2,18 +2,46 @@
 
 An unofficial year in review for Claude Code, made from the history already on your computer.
 
-It currently produces a still share card. The 60-second video plays with made-up stats from `video/`, but `npm start` does not make it yet.
+It makes a still share card and a 60-second video.
 
 ## Run it
 
-You need Node 22.18 or newer.
+You need Node 22.18 or newer, and FFmpeg for the video (`brew install ffmpeg` on a Mac).
 
 ```bash
-npm ci
+npm run setup
 npm start
 ```
 
-This writes `stats.json` and `card.png` to `output/`. To see every option, run `npm start -- --help`.
+This writes `stats.json`, `card.png` and `video.mp4` to `output/`. The video takes about a minute. The first time, the
+renderer may also download a browser to draw with.
+
+If you only want the card, run `npm ci` instead of the setup, and `npm start -- --no-video`. To see every option, run
+`npm start -- --help`.
+
+To make the video again from saved stats:
+
+```bash
+npm start -- video --stats output/stats.json
+```
+
+## Captions written by Claude
+
+The video has built-in captions. To let Claude write its own version of ten of them:
+
+```bash
+npm start -- --ai-captions --tone dry
+```
+
+The tone can be `warm`, `dry` or `hype`. This uses the `claude` command and your own login, so it counts towards your
+plan. Every line is checked before it is used, and a line that fails is replaced by the built-in one.
+
+The captions are saved in `output/captions.json`. You can edit them and make the video again. They only work with the
+stats they were written for, because the lines contain numbers:
+
+```bash
+npm start -- video --stats output/stats.json --captions output/captions.json
+```
 
 ## Run the card in a container
 
@@ -82,7 +110,10 @@ Keep this file out of any repository, because it holds the real names.
 
 ## What leaves your computer
 
-Nothing by default. `stats.json` holds only numbers, dates, names of public models, tools, skills,
+Nothing by default. With `--ai-captions`, Claude receives your totals, names the video may show, such as models and tools,
+and the built-in captions. It never sees transcripts, code, folder names or hidden names.
+
+`stats.json` holds only numbers, dates, names of public models, tools, skills,
 MCP servers and sub-agents, your aliases, and any names you chose to show. With `--bedrock-region`, the app asks
 your own AWS account for call counts. That uses the AWS CLI and your login, and CloudWatch may charge a small amount.
 

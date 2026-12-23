@@ -67,7 +67,8 @@
       const caption = outputTokens < 100_000 ? "tokens. Every one counts." : "tokens. That is a lot of semicolons.";
       return { headline: "Claude wrote you", ...shortNumber(outputTokens), caption };
     }
-    return { headline: "You showed up on", digits: String(activeDays), unit: activeDays === 1 ? "day" : "days", caption: "with Claude Code this year." };
+    // The caption finishes the headline's sentence here, so it can't be rewritten.
+    return { fixed: true, headline: "You showed up on", digits: String(activeDays), unit: activeDays === 1 ? "day" : "days", caption: "with Claude Code this year." };
   }
 
   /** 23322000 becomes "23.3M". Numbers under ten thousand stay whole. */
@@ -208,7 +209,8 @@
     if (commits > 0) return say("Shipped together", commits, "commit", [pullRequests > 0 && `Plus ${count(pullRequests, "pull request")}.`, onProjects].filter(Boolean).join(" "));
     if (pullRequests > 0) return say("Shipped together", pullRequests, "pull request", onProjects);
     if (projects > 0) return say("You worked on", projects, "project", `Over ${count(sessions, "session")} with Claude.`);
-    return say("You sat down for", sessions, "session", "with Claude Code this year.");
+    // The caption finishes the headline's sentence here, so it can't be rewritten.
+    return { fixed: true, ...say("You sat down for", sessions, "session", "with Claude Code this year.") };
   }
 
   // The four parts of the day cover all 24 hours. The words follow "replies land".
@@ -258,6 +260,67 @@
     };
   }
 
+  // The one line per scene that the user, or Claude, may replace. Every other text states a fact or fits a drawing.
+  // `most` is how many characters fit, and `words` how many can be read before the line leaves: the strict check
+  // asks for about 0.36 s plus 0.23 s a word. `lead` stays in front of the line.
+  const LINES = [
+    { scene: "journey", field: "caption", most: 29, words: 6 },
+    { scene: "tokens", field: "caption", most: 30, words: 7, lead: "tokens. " },
+    { scene: "guests", field: "caption", most: 50, words: 6 },
+    { scene: "biggest-day", field: "caption", most: 50, words: 9 },
+    { scene: "rhythm", field: "caption", most: 36, words: 8 },
+    { scene: "tools", field: "caption", most: 44, words: 6 },
+    { scene: "skills", field: "headline", most: 24, words: 5 },
+    { scene: "mcp", field: "headline", most: 24, words: 5 },
+    { scene: "shipped", field: "caption", most: 50, words: 9 },
+    { scene: "personality", field: "reason", most: 65, words: 13 },
+  ];
+  const openLines = (content) => LINES.filter(({ scene }) => content[scene] && !content[scene].fixed);
+
+  /** The lines that can be replaced in this person's video, with what they say now. */
+  function slots(stats) {
+    const content = buildContent(stats);
+    return openLines(content).map(({ scene, field, most, words, lead = "" }) => {
+      const { headline, headlineFor, name, digits, total, unit, [field]: line } = content[scene];
+      // Everything on screen above the line, such as "Shipped together 212 commits".
+      const above = [headline ?? headlineFor?.(stats.totals.activeDays) ?? name, digits ?? total?.toLocaleString("en-US"), unit, lead.trim()];
+      return { scene, headline: field === "headline" ? "" : above.filter(Boolean).join(" "), line: line.slice(lead.length), most, words };
+    });
+  }
+
+  /** Short phrases a line may use, with their unit, so that nobody has to retype a number. */
+  function facts(stats) {
+    const { totals, busiestDay } = stats, content = buildContent(stats);
+    const favourite = daysByName(stats.months.flatMap((m) => m.models)), visitors = content.guests?.badges ?? [];
+    // A hidden name makes a poor joke, so those are left out.
+    const topName = (list) => list.find(({ name }) => !name.startsWith("Private "))?.name;
+    const total = (n, word) => n > 0 && count(n, word);
+    const known = {
+      year: String(stats.year),
+      first_month: LONG[monthIndex(stats.period.from)],
+      best_month: content.journey.months[content.journey.biggest].name,
+      active_days: count(totals.activeDays, "active day"),
+      longest_streak: totals.longestStreak > 1 && `${totals.longestStreak} days in a row`,
+      busiest_date: busiestDay && `${LONG[monthIndex(busiestDay.date)]} ${Number(busiestDay.date.slice(8))}`,
+      busiest_date_replies: busiestDay && `${busiestDay.replies.toLocaleString("en-US")} ${busiestDay.replies === 1 ? "reply" : "replies"}`,
+      peak_time: content.rhythm.center,
+      top_model: favourite[0]?.name,
+      latest_month_top_model: stats.months.at(-1)?.models[0]?.name,
+      top_visiting_model: visitors[0]?.name,
+      top_tool: content.tools?.lanes[0].name,
+      second_tool: content.tools?.lanes[1]?.name,
+      top_public_skill: topName(stats.skills),
+      top_public_mcp_server: topName(stats.mcpServers),
+      commits: total(totals.commitsWithClaude, "commit"),
+      pull_requests: total(totals.pullRequests, "pull request"),
+      projects: total(totals.projects, "project"),
+      sessions: total(totals.sessions, "session"),
+      sub_agents: total(totals.subagents, "sub-agent"),
+      personality: content.personality.name,
+    };
+    return Object.fromEntries(Object.entries(known).filter(([, value]) => value));
+  }
+
   /**
    * Which scenes play, and when. A scene with nothing to say is left out and its seconds are dealt
    * out one at a time to the scenes from "models" on, so the video stays 60 seconds and no scene drags.
@@ -271,14 +334,18 @@
     return shown.map((s) => { const start = at; at += s.seconds; return { ...s, start }; });
   }
 
-  function buildContent(stats) {
+  /** `lines` replaces built-in text, as { scene: text }. src/captions.ts has checked it. */
+  function buildContent(stats, lines = {}) {
     const content = {
       start: start(stats), journey: journey(stats), tokens: tokens(stats), models: models(stats), guests: guests(stats),
       "biggest-day": biggestDay(stats), rhythm: rhythm(stats), tools: tools(stats), skills: skills(stats), mcp: mcp(stats),
       shipped: shipped(stats), personality: personality(stats), card: card(stats),
     };
+    for (const { scene, field, lead = "" } of openLines(content)) {
+      if (lines[scene]) content[scene][field] = lead + lines[scene];
+    }
     return { ...content, schedule: schedule(content) };
   }
 
-  globalThis.CCWrap = { SCENES, buildContent, shortNumber, compact };
+  globalThis.CCWrap = { SCENES, buildContent, slots, facts, shortNumber, compact };
 })();

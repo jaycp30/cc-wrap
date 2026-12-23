@@ -87,7 +87,7 @@
         }
       });
 
-      Ink.setText("skills-headline", headline);
+      Ink.setText("skills-headline", headline).style.fontSize = `${Ink.fitLine(headline, 72, 760)}px`;
       Ink.stamp(tl, "#skills-headline", 0.1);
       Ink.wipe(tl, "#skills-headline", leaves);
       window.__timelines["skills"] = tl;

@@ -15,6 +15,7 @@
     "dist"
   ],
   "scripts": {
+    "setup": "npm ci && npm ci --prefix video",
     "start": "node --disable-warning=ExperimentalWarning src/cli.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
