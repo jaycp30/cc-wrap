@@ -152,6 +152,19 @@ may charge a small amount.
 
 Claude Code deletes transcripts after 30 days by default. To keep more, raise `cleanupPeriodDays` in its settings.
 
+## How it was made
+
+| Job | What was used |
+|---|---|
+| Design, code, animation and music | Claude Opus 5.6 |
+| Questioning the plan before any code | Three Claude Fable helpers: product, engineering and privacy |
+
+The video was built mainly with the Claude Code skills `hyperframes`, `hyperframes-core` and `hyperframes-creative`, with
+some guidance from `hyperframes-animation` and `hyperframes-cli`. `handoff-prompt` carried the work between sessions.
+
+[HyperFrames](https://www.npmjs.com/package/hyperframes) turns web pages into video. In those pages, GSAP moves things and
+Three.js draws the token dots. FFmpeg makes the MP4.
+
 ## Licence
 
 MIT. The bundled fonts are under the SIL Open Font License, and resvg-js is under MPL-2.0. The Docker image contains more
