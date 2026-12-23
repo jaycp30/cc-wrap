@@ -1,6 +1,15 @@
+# Block everything, then allow only what the build needs, so private files can't end up in the image.
 *
 !package.json
 !package-lock.json
 !tsconfig.json
 !src
 !LICENSE
+!fixtures/demo.json
+!video/package.json
+!video/package-lock.json
+!video/index.html
+!video/scripts
+!video/shared
+!video/zine
+**/.DS_Store

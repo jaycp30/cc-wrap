@@ -4,12 +4,56 @@ An unofficial year in review for Claude Code, made from the history already on y
 
 It makes a still share card and a 60-second video.
 
-## Run it
+## Run it with Docker
 
-You need Node 22.18 or newer, and FFmpeg for the video (`brew install ffmpeg` on a Mac).
+This is the easy way. You need a Mac with Apple silicon, and [OrbStack](https://orbstack.dev) or
+[Docker Desktop](https://www.docker.com/products/docker-desktop/), open and running. You don't need Node or FFmpeg.
+
+```bash
+git clone https://github.com/jaycp30/cc-wrap.git
+```
+
+```bash
+cd cc-wrap
+```
+
+```bash
+./run.sh
+```
+
+It lists the repositories it found in your Claude Code history and asks before sharing them. Then it writes
+`stats.json`, `card.png` and `video.mp4` to `output/`. The first run also builds the app, which takes a few
+minutes and about 1.2 GB of disk space. After that the video takes a few minutes. For the stats and card only, use `./run.sh --no-video`.
+
+The app can't send your data anywhere, because its container has no network. It can only read what the script shares:
+
+- your Claude Code history (`~/.claude/projects` and `stats-cache.json`)
+- the `.git` folder of each repository you agree to. That holds everything you committed, staged or stashed, but not
+  your other changes, or ignored files such as `.env`.
+- your git settings, to know which commits are yours
+- your alias file, if you made one (see "Hide client names")
+- from Codex and opencode, only model names, times and token counts, in a copy without your messages or logins
+- the sessions folder of Kiro. `--claude-only` leaves out all three tools.
+
+All of it is read-only. The only folder it can write to is `output/`.
+
+If you leave out a repository, its commits aren't counted, and its subfolders may count as separate projects. Its
+submodules and linked worktrees are left out with it.
+
+The first time, macOS may ask whether OrbStack or Docker can open a folder such as Documents. Choose Allow. Until you
+answer, the app waits at "Reading transcripts" and looks stuck. You can change your answer later in System Settings,
+under Privacy & Security, Files and Folders.
+
+## Run it with Node
+
+This is faster, and it's the only way to get captions written by Claude. You need Node 22.18 or newer, and FFmpeg for
+the video (`brew install ffmpeg` on a Mac).
 
 ```bash
 npm run setup
+```
+
+```bash
 npm start
 ```
 
@@ -45,44 +89,6 @@ stats they were written for, because the lines contain numbers:
 ```bash
 npm start -- video --stats output/stats.json --captions output/captions.json
 ```
-
-## Run the card in a container
-
-The container reads one `stats.json` and draws `card.png`. It can't see your Claude Code history, your
-repositories or your AWS login, and it has no network access. You need Docker.
-
-Build the image:
-
-```bash
-docker build -t cc-wrap .
-```
-
-Draw a card from the made-up demo stats:
-
-```bash
-mkdir -p output/container
-```
-
-```bash
-docker run --rm \
-  --network none \
-  --read-only \
-  --cap-drop ALL \
-  --security-opt no-new-privileges \
-  --user "$(id -u):$(id -g)" \
-  -v "$PWD/fixtures/demo.json:/in/stats.json:ro" \
-  -v "$PWD/output/container:/out" \
-  cc-wrap card --stats /in/stats.json --out /out
-```
-
-The card is saved to `output/container/card.png`.
-
-To use your own stats, run `npm start` first. That part reads your history, so it runs outside the container
-and needs Node (see "Run it"). Then use the same command, but replace `fixtures/demo.json` with
-`output/stats.json`.
-
-The network is off because drawing a card doesn't need it, and without it the container can't send your
-stats anywhere.
 
 ## Hide client names
 

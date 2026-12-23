@@ -29,7 +29,7 @@ Options
   --ai-captions             let Claude rewrite the video's captions, through your own Claude Code login
   --tone <name>             how those captions sound: warm (default), dry or hype
   --captions <file>         with "video": use the captions in this file, such as an edited captions.json
-  --no-video                skip the video, which takes about a minute
+  --no-video                skip the video, which takes a minute or more
   --claude-only             leave out models used in other tools
   --bedrock-region <name>   also count Bedrock calls in this AWS region, using your AWS login
   --time-zone <name>        such as Asia/Tokyo (default: this computer's)
@@ -79,7 +79,7 @@ async function writeVideo(stats: Stats, out: string, book: AliasBook, choice: Ca
   if (problem) throw new Error(problem);
   mkdirSync(out, { recursive: true });
   const lines = await captionLines(stats, out, book, choice);
-  console.log("Making the video. This takes about a minute...");
+  console.log("Making the video. This takes about a minute, or a few minutes in Docker...");
   await renderVideo(stats, lines, join(out, "video.mp4"));
   console.log(`Video saved to ${join(out, "video.mp4")}`);
 }

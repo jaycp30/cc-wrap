@@ -23,7 +23,11 @@ Tick an item only after explaining it out loud without looking at the code.
 ## The container
 
 - [ ] The six questions in `docs/container-lab.md`
-- [ ] Why reading history happens on the Mac and drawing happens in the container
+- [ ] Why reading history was first kept out of the container, and what makes it acceptable now (`run.sh`)
+- [ ] Why only `.git` is shared, and what a container could still learn from it
+- [ ] Why folders keep their full Mac path inside the container
+- [ ] Why `--read-only` broke the video, and why a private copy per render also fixed two runs at once (`src/video.ts`)
+- [ ] Why `run.sh` treats "no answer" as no
 
 ## The video
 

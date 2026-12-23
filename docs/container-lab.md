@@ -4,7 +4,10 @@ You type everything here yourself. Each step has a goal, something to do, and a 
 before you move on. The finished files are at the bottom, for when you are stuck.
 
 **What you are building:** an image that reads one `stats.json` and draws the card. It has no
-network, no root user and no access to your history. The 60-second video will use the same pattern later.
+network, no root user and no access to your history.
+
+> This lab builds the first, card-only version. The `Dockerfile` in the repo now holds the whole app, video
+> included, and `run.sh` runs it. Both grew out of the steps below, so do the lab in a copy of the project folder.
 
 Run every command from the project folder.
 
