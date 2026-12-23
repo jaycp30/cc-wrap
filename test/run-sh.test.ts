@@ -87,13 +87,18 @@ write(".claude/projects/p/one.jsonl", [...folders, "/deleted/and/not-a-repo"].ma
 // A stray zero byte makes grep treat a file as binary.
 write(".claude/projects/p/two.jsonl", `\0\n${JSON.stringify({ cwd: join(home, "東京") })}\n`);
 
+// A folder that looks like the repository, so the script never touches the real output folder and the video in it.
+write("repo/Dockerfile");
+write("repo/video/.keep");
+copyFileSync(join(ROOT, "run.sh"), join(home, "repo/run.sh"));
+
 const claudeWasAsked = () => existsSync(join(home, "claude-args"));
 
 /** Runs the script with an answer to its question. Returns what it would share, relative to the home folder. */
 function run(answer: string, ...options: string[]) {
   for (const file of readdirSync(home)) if (/^(docker-args|docker-prepare|claude-|opened|given)/.test(file)) rmSync(join(home, file), { recursive: true });
   const { CLAUDE_CONFIG_DIR: _, XDG_CONFIG_HOME: __, ...env } = process.env;
-  const result = spawnSync("/bin/bash", [join(ROOT, "run.sh"), ...options], {
+  const result = spawnSync("/bin/bash", [join(home, "repo/run.sh"), ...options], {
     input: answer, encoding: "utf8", env: { ...env, HOME: home, PATH: `${join(home, "bin")}:${process.env.PATH}` },
   });
   const calls: string[][] = [];
@@ -148,8 +153,9 @@ test("a piped script stops, because its own lines would answer the questions", {
   assert.match(stderr, /Save this script first/);
 });
 
-test("when the video fails, the card is still shown", { skip }, () => {
+test("when the video fails, the card is still shown and an older video is kept under another name", { skip }, () => {
   write("no-video");
+  write("repo/output/video.mp4", "older");
   const { status, stderr, calls } = run("\n", "--no-ai-captions");
   rmSync(join(home, "no-video"));
   assert.equal(status, 1);
@@ -157,6 +163,8 @@ test("when the video fails, the card is still shown", { skip }, () => {
   const page = calls.at(-1)!;
   assert.ok(page.includes("show"));
   assert.ok(!page.some((a) => a.includes("video.mp4")));
+  assert.ok(!existsSync(join(home, "repo/output/video.mp4")));
+  assert.equal(readFileSync(join(home, "repo/output/video.previous.mp4"), "utf8"), "older");
 });
 
 test("without a request, Claude is not asked and the video is still made", { skip }, () => {
