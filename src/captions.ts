@@ -80,6 +80,7 @@ Voice: ${TONES[tone]} Tease the habit, never the person. Late nights and weekend
 Rules:
 - To use a fact, write its name in double braces, such as {{commits}}. The app puts in the value, which already includes its unit: {{commits}} becomes "212 commits".
 - Never write a number yourself, in digits or in words. Say only what the facts show.
+- Don't link two facts unless the app did. Pull requests and projects are separate counts, so "{{pull_requests}} across {{projects}}" is a claim nobody checked.
 - "most" is how many characters a line may have, and "words" how many words, both after the facts are filled in. "212 commits" is two words. Lines over either limit are thrown away, so stay well under.
 - Use plain ASCII text. No emoji, hashtags, links or dashes used as pauses.
 - A model that was used more is not a better model.

@@ -164,6 +164,7 @@ test("facts leave out what is missing and never use a hidden name", () => {
   Object.assign(stats.totals, { commitsWithClaude: null, sessions: 1 });
   stats.busiestDay = null;
   const known = facts(stats);
-  assert.deepEqual([known.top_public_skill, known.sessions, known.first_month], ["pdf", "1 session", "April"]);
-  for (const gone of ["commits", "busiest_date", "busiest_date_replies"]) assert.ok(!(gone in known));
+  assert.deepEqual([known.top_mcp_server, known.sessions, known.first_month], ["GitHub", "1 session", "April"]);
+  // The most used skill is hidden here, so "pdf" must not be passed off as the top one.
+  for (const gone of ["top_skill", "commits", "busiest_date", "busiest_date_replies"]) assert.ok(!(gone in known));
 });

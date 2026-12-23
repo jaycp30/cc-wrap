@@ -292,8 +292,8 @@
   function facts(stats) {
     const { totals, busiestDay } = stats, content = buildContent(stats);
     const favourite = daysByName(stats.months.flatMap((m) => m.models)), visitors = content.guests?.badges ?? [];
-    // A hidden name makes a poor joke, so those are left out.
-    const topName = (list) => list.find(({ name }) => !name.startsWith("Private "))?.name;
+    // Only the real number one. If that name is hidden, the next one must not be called the top.
+    const topName = ([first]) => first && !first.name.startsWith("Private ") && first.name;
     const total = (n, word) => n > 0 && count(n, word);
     const known = {
       year: String(stats.year),
@@ -309,8 +309,8 @@
       top_visiting_model: visitors[0]?.name,
       top_tool: content.tools?.lanes[0].name,
       second_tool: content.tools?.lanes[1]?.name,
-      top_public_skill: topName(stats.skills),
-      top_public_mcp_server: topName(stats.mcpServers),
+      top_skill: topName(stats.skills),
+      top_mcp_server: topName(stats.mcpServers),
       commits: total(totals.commitsWithClaude, "commit"),
       pull_requests: total(totals.pullRequests, "pull request"),
       projects: total(totals.projects, "project"),
