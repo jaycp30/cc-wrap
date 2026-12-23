@@ -15,7 +15,10 @@ const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclud
   .split("\0").filter((f) => f && existsSync(f));
 let found = 0;
 for (const file of files) {
-  const lines = [file, ...readFileSync(file, "utf8").split("\n")];
+  const bytes = readFileSync(file);
+  // Two letters in a row turn up by chance in a picture, so there only longer runs of text are checked.
+  const text = bytes.includes(0) ? (bytes.toString("latin1").match(/[ -~]{8,}/g) ?? []) : bytes.toString("utf8").split("\n");
+  const lines = [file, ...text];
   lines.forEach((line, number) => {
     for (const name of findLeaks(line, terms)) {
       console.error(`${file}${number ? `:${number}` : " (file name)"} contains "${name}"`);
