@@ -243,9 +243,8 @@ test("in the repository the image is built, and anywhere else it is downloaded",
   assert.equal(alone({ CC_WRAP_IMAGE: "example.test/cc-wrap" }).status, 0);
   assert.match(prepared(), /^pull .*example\.test\/cc-wrap/);
   assert.ok(existsSync(join(home, "alone/cc-wrap-output")));
-  const lost = alone({});
-  assert.equal(lost.status, 1);
-  assert.match(lost.stderr, /CC_WRAP_IMAGE/);
+  assert.equal(alone({}).status, 0);
+  assert.match(prepared(), /^pull .* public\.ecr\.aws\/\w+\/cc-wrap:latest\n$/);
 });
 
 test("options that need the internet are refused", { skip }, () => {

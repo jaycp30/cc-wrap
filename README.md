@@ -9,22 +9,26 @@ It makes a still share card and a 60-second video.
 This is the easy way. You need a Mac with Apple silicon, and [OrbStack](https://orbstack.dev) or
 [Docker Desktop](https://www.docker.com/products/docker-desktop/), open and running. You don't need Node or FFmpeg.
 
-```bash
-git clone https://github.com/jaycp30/cc-wrap.git
-```
+Download the script:
 
 ```bash
-cd cc-wrap
+curl -fsSLO https://raw.githubusercontent.com/jaycp30/cc-wrap/main/run.sh
 ```
 
+Then run it. Don't pipe it straight into bash, because it asks you questions:
+
 ```bash
-./run.sh
+bash run.sh
 ```
 
 It asks two questions: which repositories from your Claude Code history it may read, and whether Claude may write the
-captions. Then it writes `stats.json`, `card.png` and `video.mp4` to `output/`, and opens a page on your computer that
-shows them. The first run also builds the app, which takes a few minutes and about 1.8 GB of disk space. After that the
-video takes a few minutes. For the stats and card only, use `./run.sh --no-video`. `./run.sh --help` lists every option.
+captions. Then it writes `stats.json`, `card.png` and `video.mp4` to a new folder, `cc-wrap-output/`, and opens a page on
+your computer that shows them. The first run also downloads the app, which is about 460 MB and takes 1.8 GB of disk
+space. After that the video takes a few minutes. For the stats and card only, use `bash run.sh --no-video`.
+`bash run.sh --help` lists every option.
+
+If you clone the repository and run `./run.sh` there, it builds the app from the code instead of downloading it, and
+writes to `output/`.
 
 You don't have to log in to anything. Commits are counted from the repositories on your computer, not from GitHub. The
 captions come from the `claude` command you already use. The script runs it outside the container, so your Claude login
@@ -41,7 +45,7 @@ The app can't send your data anywhere, because its container has no network. It 
 - from Codex, opencode and Kiro, only model names, times and token counts, in a copy without your messages or logins.
   `--claude-only` leaves out all three.
 
-All of it is read-only. The app can only write to `output/`, and to a temporary folder for the caption request.
+All of it is read-only. The app can only write to that results folder, and to a temporary folder for the caption request.
 
 The page runs in a second container that gets the finished card and video and nothing else. Only your computer can open it.
 

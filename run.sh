@@ -25,8 +25,8 @@ if [ -f "$HERE/Dockerfile" ] && [ -d "$HERE/video" ] && [ -z "${CC_WRAP_IMAGE:-}
   BUILD=yes
   OUT="$HERE/output"
 else
-  # On its own, the script downloads the finished image.
-  IMAGE="${CC_WRAP_IMAGE:-}"
+  # On its own, the script downloads the finished image. CC_WRAP_IMAGE picks another one, for example to test it.
+  IMAGE="${CC_WRAP_IMAGE:-public.ecr.aws/h1s5q4n8/cc-wrap:latest}"
   BUILD=no
   OUT="$(pwd -P)/cc-wrap-output"
 fi
@@ -70,7 +70,6 @@ done
 [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] || stop "This only works on Macs with Apple silicon for now."
 command -v docker >/dev/null || stop "Docker is missing. Install OrbStack or Docker Desktop, open it, and try again."
 docker info >/dev/null 2>&1 || stop "Docker isn't running. Open OrbStack or Docker Desktop, whichever you use, and try again."
-[ -n "$IMAGE" ] || stop "Run this from the cc-wrap folder you got from GitHub, or set CC_WRAP_IMAGE to the image to use."
 [ -d "$CLAUDE_DIR/projects" ] || stop "No Claude Code history was found in $CLAUDE_DIR."
 
 # --- What to share -------------------------------------------------------------------------------
