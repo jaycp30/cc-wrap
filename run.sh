@@ -1,14 +1,16 @@
 #!/bin/bash
 # Makes your year in Claude Code with Docker, so nothing else has to be installed.
 #
-#   ./run.sh                    stats, card and video, then a page that shows them
+#   ./run.sh                    stats and card, then a page where you pick a design and music for the video
 #   ./run.sh --no-video         stats and card only, which is much faster
 #   ./run.sh --year 2026        another year
 #   ./run.sh --claude-only      leave out models used in other tools
 #   ./run.sh --ai-captions      let Claude write the captions, without asking first
 #   ./run.sh --no-ai-captions   use the built-in captions, without asking first
 #   ./run.sh --tone dry         how Claude's captions sound: warm, dry or hype
-#   ./run.sh --no-page          don't open the page at the end
+#   ./run.sh --design arcade    how the video looks: pink, arcade, flyer, mint or sunny
+#   ./run.sh --music 8bit-8     original, random, or a style and song number, such as punk-10
+#   ./run.sh --no-page          make the video straight away and don't open the page
 set -euo pipefail
 # In other languages, sort drops some Japanese, Chinese and Korean names.
 export LC_ALL=C
@@ -31,6 +33,7 @@ stop() { echo "$1" >&2; exit 1; }
 [ -n "${BASH_SOURCE[0]:-}" ] || stop "Save this script first, and then run it: bash run.sh"
 
 options=()
+mix=()
 tone=warm
 captions=ask
 video=yes
@@ -42,6 +45,9 @@ while [ $# -gt 0 ]; do
     --ai-captions) captions=yes ;;
     --no-ai-captions) captions=no ;;
     --no-page) page=no ;;
+    --design|--music)
+      [[ "${2:-}" =~ ^[a-z0-9][a-z0-9-]{0,19}$ ]] || stop "Add a name after $1. ./run.sh --help lists them."
+      mix+=("$1" "$2"); shift ;;
     --tone)
       case "${2:-}" in warm|dry|hype) tone="$2" ;; *) stop "Add a tone: --tone warm, --tone dry or --tone hype." ;; esac
       shift ;;
@@ -63,8 +69,11 @@ docker info >/dev/null 2>&1 || stop "Docker isn't running. Open OrbStack or Dock
 
 work="$(mktemp -d)"
 viewer=""
+asking=""
 clean_up() {
+  [ -z "$asking" ] || kill "$asking" 2>/dev/null || true
   [ -z "$viewer" ] || docker stop -t 1 "$viewer" >/dev/null 2>&1 || true
+  chmod -R u+rwX "$work" 2>/dev/null || true
   rm -rf "${work:?}"
 }
 trap clean_up EXIT
@@ -281,56 +290,104 @@ app() {
 
 # Same flags as src/captions.ts. macOS has no timeout command, so perl sets an alarm.
 ask_claude() {
-  mkdir "$work/empty"
-  (
-    cd "$work/empty"
-    perl -e 'alarm shift; exec @ARGV' 180 claude -p --model opus --effort medium --output-format json \
-      --json-schema "$(cat "$work/captions/schema.json")" --system-prompt "$(cat "$work/captions/system.txt")" \
-      --tools "" --setting-sources "" --strict-mcp-config --disable-slash-commands --no-session-persistence \
-      < "$work/captions/prompt.json"
-  ) > "$work/captions/reply.json"
+  cd "$work/empty"
+  exec perl -e 'alarm shift; exec @ARGV' 180 claude -p --model opus --effort medium --output-format json \
+    --json-schema "$(cat "$work/captions/schema.json")" --system-prompt "$(cat "$work/captions/system.txt")" \
+    --tools "" --setting-sources "" --strict-mcp-config --disable-slash-commands --no-session-persistence \
+    < "$work/captions/prompt.json" > "$work/captions/reply.json"
 }
 
-mkdir "$work/captions"
+mkdir "$work/captions" "$work/empty" "$work/pictures" "$work/requests" "$work/results"
 request=()
 [ "$captions" = no ] || request=(--caption-request /captions --tone "$tone")
 app "${mounts[@]}" --mount "type=bind,$(quote "src=$work/captions"),dst=/captions" \
-  -- --no-video ${request[@]+"${request[@]}"} ${options[@]+"${options[@]}"}
+  -- --no-video ${mix[@]+"${mix[@]}"} ${request[@]+"${request[@]}"} ${options[@]+"${options[@]}"}
 
-failed=no
-if [ "$video" = yes ]; then
-  [ ! -f "$OUT/video.mp4" ] || mv -f "$OUT/video.mp4" "$OUT/video.previous.mp4"
-  reply=()
-  if [ -f "$work/captions/prompt.json" ]; then
-    echo "Asking Claude for captions..."
-    ask_claude || true
-    reply=(--caption-reply /captions/reply.json)
-  fi
-  names=()
-  [ ! -f "$HOME/.config/cc-wrap/aliases.json" ] || names=(--mount "type=bind,$(quote "src=$HOME/.config/cc-wrap/aliases.json"),$(quote "dst=$HOME/.config/cc-wrap/aliases.json"),readonly")
-  if ! app ${names[@]+"${names[@]}"} --mount "type=bind,$(quote "src=$work/captions"),dst=/captions,readonly" \
-    -- video --stats "$OUT/stats.json" ${reply[@]+"${reply[@]}"}; then
-    echo "The video could not be made, but your card is ready." >&2
-    video=no
-    failed=yes
-  fi
+if [ "$video" = yes ] && [ -f "$work/captions/prompt.json" ]; then
+  echo "Asking Claude for captions..."
+  ask_claude &
+  asking=$!
 fi
 
-echo
-echo "Your files are in ${OUT/#$HOME/~}"
+older=yes
+failed=no
+make_video() {
+  local reply=() names=()
+  if [ -n "$asking" ]; then
+    wait "$asking" || true
+    asking=""
+  fi
+  [ ! -f "$work/captions/prompt.json" ] || reply=(--caption-reply /captions/reply.json)
+  # Only the video from an earlier run is kept, not every mix tried in this one.
+  if [ "$older" = yes ] && [ -f "$OUT/video.mp4" ]; then mv -f "$OUT/video.mp4" "$OUT/video.previous.mp4"; fi
+  older=no
+  [ ! -f "$HOME/.config/cc-wrap/aliases.json" ] || names=(--mount "type=bind,$(quote "src=$HOME/.config/cc-wrap/aliases.json"),$(quote "dst=$HOME/.config/cc-wrap/aliases.json"),readonly")
+  failed=no
+  app ${names[@]+"${names[@]}"} --mount "type=bind,$(quote "src=$work/captions"),dst=/captions,readonly" \
+    --mount "type=bind,$(quote "src=$work/pictures"),dst=/pictures" \
+    -- video --stats "$OUT/stats.json" --pictures /pictures "$@" ${reply[@]+"${reply[@]}"} && return
+  echo "The video could not be made, but your card is ready." >&2
+  failed=yes
+  return 1
+}
+
 if [ "$page" = no ]; then
+  [ "$video" = no ] || make_video ${mix[@]+"${mix[@]}"} || true
+  echo
+  echo "Your files are in ${OUT/#$HOME/~}"
   [ "$failed" = no ] || exit 1
   exit 0
 fi
+
+# The page can't start Docker. It leaves the names of a design and a song, and this script makes the video.
+report() {
+  echo "$*" > "$work/results/status.new"
+  mv "$work/results/status.new" "$work/results/status"
+}
+
 # A second container, because the page needs a network. It only gets the finished files.
-results=(--mount "type=bind,$(quote "src=$OUT/card.png"),dst=/results/card.png,readonly")
-[ "$video" = no ] || results+=(--mount "type=bind,$(quote "src=$OUT/video.mp4"),dst=/results/video.mp4,readonly")
-viewer="$(docker run -d "${locked[@]}" --publish 127.0.0.1::8080 "${results[@]}" "$IMAGE" show --out /results --host 0.0.0.0)"
+cp "$OUT/card.png" "$work/results/card.png"
+shown=(--mount "type=bind,$(quote "src=$work/results"),dst=/results,readonly")
+picker=()
+if [ "$video" = yes ]; then
+  shown+=(--mount "type=bind,$(quote "src=$work/requests"),dst=/requests")
+  picker=(--requests /requests ${mix[@]+"${mix[@]}"})
+fi
+viewer="$(docker run -d "${locked[@]}" --publish 127.0.0.1::8080 "${shown[@]}" "$IMAGE" show --out /results --host 0.0.0.0 ${picker[@]+"${picker[@]}"})"
 port="$(docker port "$viewer" 8080 | head -1)" || stop "The page could not be opened, but your files are ready."
 port="${port##*:}"
 curl -s -o /dev/null --retry 20 --retry-delay 1 --retry-all-errors --max-time 5 "http://localhost:$port/" || true
-echo "See them at http://localhost:$port"
+echo
+echo "Your files go in ${OUT/#$HOME/~}"
+if [ "$video" = yes ]; then
+  echo "Your card is ready. Pick a design and music for your video at http://localhost:$port"
+else
+  echo "See your card at http://localhost:$port"
+fi
 echo "Press Ctrl+C here when you're done. Your files stay."
 open "http://localhost:$port" || true
-docker wait "$viewer" >/dev/null
+
+docker wait "$viewer" >/dev/null &
+closed=$!
+while :; do
+  # Moved first, so the page can't swap the file between the check and the read.
+  rm -rf "$work/pick" || true
+  mv -f "$work/requests/mix" "$work/pick" 2>/dev/null || true
+  if [ -f "$work/pick" ] && [ ! -L "$work/pick" ]; then
+    read -r design music < <(head -c 100 "$work/pick") || true
+    if [[ "$design $music" =~ ^[a-z0-9][a-z0-9-]{0,19}\ [a-z0-9][a-z0-9-]{0,19}$ ]]; then
+      report making "$design" "$music"
+      if make_video --design "$design" --music "$music"; then
+        cp "$OUT/video.mp4" "$work/results/video.new"
+        mv "$work/results/video.new" "$work/results/video.mp4"
+        report ready "$design" "$music"
+      else
+        report failed "$design" "$music"
+      fi
+      continue
+    fi
+  fi
+  kill -0 "$closed" 2>/dev/null || break
+  sleep 1
+done
 [ "$failed" = no ] || exit 1

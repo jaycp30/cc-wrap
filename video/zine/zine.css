@@ -1,9 +1,6 @@
 @font-face { font-family: "Bowlby One"; src: url("../vendor/BowlbyOne_400Regular.ttf"); }
 @font-face { font-family: "Courier Prime"; font-weight: 700; src: url("../vendor/CourierPrime_700Bold.ttf"); }
 
-/* Canvas inks blend with the paper. HTML can't, so these are the blended colours. */
-:root { --paper: #f9d5df; --blue: #1e2ca1; --red: #f94b34; --overlap: #1a1440; }
-
 body { margin: 0; background: var(--paper); }
 #main { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
 #main > div { position: absolute; inset: 0; }

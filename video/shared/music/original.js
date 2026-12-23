@@ -1,10 +1,9 @@
 // 120 beats a minute puts every cut on a beat.
 
-const RATE = 44100;
+import { hz, RATE } from "./sound.js";
+
 const BEAT = 0.5;
 const BAR = 4 * BEAT;
-
-const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 
 const CHORDS = [
   { bass: 36, notes: [60, 64, 67, 71] },
@@ -69,15 +68,6 @@ export function compose(schedule) {
   // About -14 LUFS, the level social apps use.
   let loudest = 0;
   for (let i = 0; i < out.length; i++) { out[i] = Math.tanh(out[i] * 2.1); loudest = Math.max(loudest, Math.abs(out[i])); }
-  return out.map((sample) => (sample / loudest) * 0.8);
-}
-
-export function toWav(samples) {
-  const data = Buffer.alloc(44 + samples.length * 2);
-  data.write("RIFF", 0); data.writeUInt32LE(36 + samples.length * 2, 4); data.write("WAVEfmt ", 8);
-  data.writeUInt32LE(16, 16); data.writeUInt16LE(1, 20); data.writeUInt16LE(1, 22);
-  data.writeUInt32LE(RATE, 24); data.writeUInt32LE(RATE * 2, 28); data.writeUInt16LE(2, 32); data.writeUInt16LE(16, 34);
-  data.write("data", 36); data.writeUInt32LE(samples.length * 2, 40);
-  for (let i = 0; i < samples.length; i++) data.writeInt16LE(Math.round(samples[i] * 32767), 44 + i * 2);
-  return data;
+  const samples = out.map((sample) => (sample / loudest) * 0.8);
+  return [samples, samples];
 }

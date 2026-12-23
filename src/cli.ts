@@ -9,13 +9,14 @@ import { askClaude, checkLines, fingerprint, finishLines, readReply, replySchema
 import { compact, renderCardSvg, svgToPng } from "./card.ts";
 import { localClock } from "./clock.ts";
 import { countCommits } from "./git.ts";
+import { DEFAULT_MIX, mixes, VIDEO_DIR, type Mix } from "./mixes.ts";
 import { projectFor, type Project } from "./projects.ts";
 import { listTranscripts, scanAll } from "./scan.ts";
 import { showResults } from "./show.ts";
 import { readBedrock } from "./sources/bedrock.ts";
 import { readCodex, readKiro, readOpencode } from "./sources/local-tools.ts";
 import type { GuestRow, Stats } from "./types.ts";
-import { renderVideo, videoProblem, videoText } from "./video.ts";
+import { pictureFor, renderVideo, videoProblem, videoText } from "./video.ts";
 
 const HELP = `Your year in Claude Code, from the history on this computer.
 
@@ -28,6 +29,8 @@ Options
   --year <yyyy>             year to cover (default: this year, or last year in January)
   --out <folder>            where to write files (default: output)
   --aliases <file>          alias list (default: ~/.config/cc-wrap/aliases.json)
+  --design <name>           how the video looks: pink (default), arcade, flyer, mint or sunny
+  --music <name>            original, random, or a style and song number: punk-10 (default), 8bit-8
   --ai-captions             let Claude rewrite the video's captions, through your own Claude Code login
   --tone <name>             how those captions sound: warm (default), dry or hype
   --captions <file>         with "video": use the captions in this file, such as a saved captions.json
@@ -46,6 +49,7 @@ function writeCard(stats: Stats, out: string, book: AliasBook): void {
 }
 
 interface CaptionChoice { file?: string; ai: boolean; replyFile?: string; tone: Tone }
+interface MixChoice { mix: Mix; pictures?: string }
 
 async function writeCaptionRequest(stats: Stats, folder: string, book: AliasBook, tone: Tone): Promise<void> {
   const { slots, facts } = await videoText(stats);
@@ -82,21 +86,31 @@ async function captionLines(stats: Stats, out: string, book: AliasBook, choice: 
   const { lines, dropped } = finishLines(reply, slots, facts, book.terms);
   for (const reason of dropped) console.warn(`Kept a built-in caption. ${reason}.`);
   const all = { madeFor: fingerprint(slots, facts), ...Object.fromEntries(slots.map((s) => [s.scene, lines[s.scene] ?? s.line])) };
-  const path = join(out, "captions.json");
-  if (existsSync(path)) renameSync(path, join(out, "captions.previous.json"));
-  writeFileSync(path, `${JSON.stringify(all, null, 2)}\n`);
+  const path = join(out, "captions.json"), text = `${JSON.stringify(all, null, 2)}\n`;
+  if (existsSync(path)) {
+    if (readFileSync(path, "utf8") === text) return lines;
+    renameSync(path, join(out, "captions.previous.json"));
+  }
+  writeFileSync(path, text);
   console.log(`Captions saved to ${path}`);
   return lines;
 }
 
-async function writeVideo(stats: Stats, out: string, book: AliasBook, choice: CaptionChoice): Promise<void> {
+async function writeVideo(stats: Stats, out: string, book: AliasBook, choice: CaptionChoice, { mix, pictures }: MixChoice): Promise<void> {
   assertStatsSafe({ ...stats, projects: [] }, book);
   const problem = videoProblem();
   if (problem) throw new Error(problem);
   mkdirSync(out, { recursive: true });
-  const lines = await captionLines(stats, out, book, choice);
-  console.log("Making the video. This takes about a minute, or a few minutes in Docker...");
-  await renderVideo(stats, lines, join(out, "video.mp4"));
+  const { songName } = await mixes();
+  console.log(`Music: ${songName(mix.music)}. To get it again: --music ${mix.music}`);
+  if (pictureFor(pictures, mix)) {
+    console.log("Changing the music...");
+    await renderVideo(stats, {}, join(out, "video.mp4"), mix, pictures);
+  } else {
+    const lines = await captionLines(stats, out, book, choice);
+    console.log("Making the video. This takes about a minute, or a few minutes in Docker...");
+    await renderVideo(stats, lines, join(out, "video.mp4"), mix, pictures);
+  }
   console.log(`Video saved to ${join(out, "video.mp4")}`);
 }
 
@@ -121,12 +135,16 @@ async function main(): Promise<void> {
       out: { type: "string", default: "output" },
       aliases: { type: "string", default: DEFAULT_ALIAS_PATH },
       stats: { type: "string" },
+      design: { type: "string", default: DEFAULT_MIX.design },
+      music: { type: "string", default: DEFAULT_MIX.music },
       "ai-captions": { type: "boolean", default: false },
       tone: { type: "string", default: "warm" },
       captions: { type: "string" },
       // For run.sh, so not in --help.
       "caption-request": { type: "string" },
       "caption-reply": { type: "string" },
+      pictures: { type: "string" },
+      requests: { type: "string" },
       host: { type: "string", default: "127.0.0.1" },
       port: { type: "string", default: "8080" },
       "no-video": { type: "boolean", default: false },
@@ -138,7 +156,9 @@ async function main(): Promise<void> {
   });
   if (values.help) return console.log(HELP);
   const out = resolve(values.out);
-  if (positionals[0] === "show") return showResults(out, values.host, Number(values.port));
+  const asked: Mix = { design: values.design, music: values.music };
+  const mixChoice: MixChoice = { mix: existsSync(VIDEO_DIR) ? (await mixes()).pick(asked) : asked, pictures: values.pictures };
+  if (positionals[0] === "show") return showResults(out, values.host, Number(values.port), values.requests ? { requests: values.requests, mix: asked } : undefined);
   const config = loadAliasConfig(resolve(values.aliases));
   const book = new AliasBook(config);
   if (!Object.hasOwn(TONES, values.tone)) throw new Error(`"${values.tone}" is not a tone. Choose ${Object.keys(TONES).join(", ")}.`);
@@ -150,7 +170,7 @@ async function main(): Promise<void> {
   if (positionals[0] === "card" || positionals[0] === "video") {
     if (!values.stats) throw new Error("Add --stats <file> to say which stats to draw.");
     const stats = readStats(values.stats);
-    if (positionals[0] === "video") return writeVideo(stats, out, book, choice);
+    if (positionals[0] === "video") return writeVideo(stats, out, book, choice, mixChoice);
     writeCard(stats, out, book);
     return console.log(`Card saved to ${join(out, "card.png")}`);
   }
@@ -226,7 +246,7 @@ async function main(): Promise<void> {
   if (values["no-video"]) return;
   const problem = videoProblem();
   if (problem) console.warn(`No video yet. ${problem}`);
-  else await writeVideo(stats, out, book, choice);
+  else await writeVideo(stats, out, book, choice, mixChoice);
 }
 
 main().catch((error: Error) => {

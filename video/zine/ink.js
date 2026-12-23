@@ -1,6 +1,6 @@
 // Frames are drawn in any order, so nothing may depend on the previous one.
 (() => {
-  const BLUE = "#1F35B8", RED = "#FF5A3C";
+  const { dark: BLUE, bright: RED, dots } = window.DESIGN;
   const W = 1080, H = 1920;
   const font = window.HEADING_FONT;
 
@@ -34,18 +34,29 @@
   }
 
   function halftone(color, pitch, angle) {
+    if (dots === "square") angle = 0;
     const sin = Math.sin(angle), cos = Math.cos(angle), grid = [];
     for (let u = -2200; u < 2200; u += pitch) {
       for (let v = -2200; v < 2200; v += pitch) {
         const x = W / 2 + u * cos - v * sin, y = H / 2 + u * sin + v * cos;
-        if (x > -30 && x < W + 30 && y > -30 && y < H + 30) grid.push([x, y]);
+        if (x > -30 && x < W + 30 && y > -30 && y < H + 30) grid.push([x, y, u, v]);
       }
     }
     return (ctx, tone) => {
-      for (const [x, y] of grid) {
-        const t = clamp(tone(x, y));
-        if (t > 0.02) dot(ctx, x, y, pitch * 0.72 * Math.sqrt(t), color);
+      ctx.save();
+      ctx.fillStyle = color;
+      if (dots !== "round") {
+        ctx.translate(W / 2, H / 2);
+        ctx.rotate(angle);
       }
+      for (const [x, y, u, v] of grid) {
+        const t = clamp(tone(x, y)), side = pitch * Math.sqrt(t);
+        if (t <= 0.02) continue;
+        if (dots === "round") dot(ctx, x, y, pitch * 0.72 * Math.sqrt(t), color);
+        else if (dots === "square") ctx.fillRect(u - side / 2, v - side / 2, side, side);
+        else ctx.fillRect(u - pitch / 2, v - (pitch * t) / 2, pitch + 1, pitch * t);
+      }
+      ctx.restore();
     };
   }
 

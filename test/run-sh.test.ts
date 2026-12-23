@@ -30,16 +30,32 @@ const database = (path: string, sql: string) => {
 };
 
 // Saves each "docker run" to docker-args-N. The files no-request and no-video make it act out a failure.
+// While the page is open, it leaves each line of the file picks as if someone had pressed the button.
 write("bin/docker", `#!/bin/bash
 case "$1" in
   port) echo 127.0.0.1:49999;;
   build|pull) echo "$*" >> "$HOME/docker-prepare";;
+  wait)
+    [ -e "$HOME/shares-requests" ] || exit 0
+    requests="$(cat "$HOME/shares-requests")"
+    while IFS= read -r pick; do
+      case "$pick" in
+        link) echo "stolen words" > "$HOME/private"; ln -s "$HOME/private" "$requests/new";;
+        folder) mkdir "$requests/new";;
+        locked) mkdir -p "$requests/a/b"; chmod 000 "$requests/a"; continue;;
+        *) printf "%s\\n" "$pick" > "$requests/new";;
+      esac
+      mv "$requests/new" "$requests/mix"
+      while [ -e "$requests/mix" ] || [ -L "$requests/mix" ]; do sleep 0.05; done
+    done < "$HOME/picks";;
+  stop) cp -R "$(cat "$HOME/shares-results")" "$HOME/shown";;
 esac
 [ "$1" = run ] || exit 0
 n=1; while [ -e "$HOME/docker-args-$n" ]; do n=$((n + 1)); done
 printf "%s\\n" "$@" > "$HOME/docker-args-$n"
 
-asked=no; video=no; captions=
+[ "$2" != -d ] || echo the-page
+asked=no; video=no; captions=; out=; before=
 for a in "$@"; do
   # The folder or file on the Mac that a --mount option shares.
   source="\${a#*src=}"; source="\${source%%\\"*}"
@@ -47,14 +63,20 @@ for a in "$@"; do
     --caption-request) asked=yes;;
     video) video=yes;;
     *",dst=/captions") captions="$source";;
+    *",dst=/requests") printf %s "$source" > "$HOME/shares-requests";;
+    *",dst=/results,readonly") printf %s "$source" > "$HOME/shares-results";;
     *-numbers.db*) mkdir -p "$HOME/given"; cp "$source" "$HOME/given/";;
     *"/kiro\\","*) cp -R "$source" "$HOME/given-kiro";;
   esac
+  [ "$before" != --out ] || out="$a"
+  before="$a"
 done
 if [ "$asked" = yes ] && [ ! -e "$HOME/no-request" ]; then
   for x in prompt.json system.txt schema.json; do printf 'the "%s"' "$x" > "$captions/$x"; done
 fi
-[ "$video" = no ] || [ ! -e "$HOME/no-video" ]
+if [ "$video" = no ]; then [ ! -d "$out" ] || echo card > "$out/card.png"; exit 0; fi
+[ ! -e "$HOME/no-video" ] || exit 1
+echo "$*" > "$out/video.mp4"
 `);
 write("bin/open", '#!/bin/bash\necho "$1" > "$HOME/opened"\n');
 write("bin/curl", "#!/bin/bash\n");
@@ -88,8 +110,11 @@ copyFileSync(join(ROOT, "run.sh"), join(home, "repo/run.sh"));
 
 const claudeWasAsked = () => existsSync(join(home, "claude-args"));
 
+let picks = ["pink punk-10"];
+
 function run(answer: string, ...options: string[]) {
-  for (const file of readdirSync(home)) if (/^(docker-args|docker-prepare|claude-|opened|given)/.test(file)) rmSync(join(home, file), { recursive: true });
+  for (const file of readdirSync(home)) if (/^(docker-args|docker-prepare|claude-|opened|given|shares-|shown|picks)/.test(file)) rmSync(join(home, file), { recursive: true });
+  write("picks", picks.map((pick) => `${pick}\n`).join(""));
   const { CLAUDE_CONFIG_DIR: _, XDG_CONFIG_HOME: __, ...env } = process.env;
   const result = spawnSync("/bin/bash", [join(home, "repo/run.sh"), ...options], {
     input: answer, encoding: "utf8", env: { ...env, HOME: home, PATH: `${join(home, "bin")}:${process.env.PATH}` },
@@ -151,9 +176,9 @@ test("when the video fails, the card is still shown and an older video is kept u
   rmSync(join(home, "no-video"));
   assert.equal(status, 1);
   assert.match(stderr, /your card is ready/);
-  const page = calls.at(-1)!;
-  assert.ok(page.includes("show"));
-  assert.ok(!page.some((a) => a.includes("video.mp4")));
+  assert.ok(calls[1].includes("show"));
+  assert.deepEqual(readdirSync(join(home, "shown")).sort(), ["card.png", "status"]);
+  assert.equal(readFileSync(join(home, "shown/status"), "utf8"), "failed pink punk-10\n");
   assert.ok(!existsSync(join(home, "repo/output/video.mp4")));
   assert.equal(readFileSync(join(home, "repo/output/video.previous.mp4"), "utf8"), "older");
 });
@@ -164,7 +189,7 @@ test("without a request, Claude is not asked and the video is still made", { ski
   rmSync(join(home, "no-request"));
   assert.equal(status, 0);
   assert.equal(claudeWasAsked(), false);
-  assert.ok(calls[1].includes("video") && !calls[1].includes("--caption-reply"));
+  assert.ok(calls[2].includes("video") && !calls[2].includes("--caption-reply"));
 });
 
 test("every repository that is shared is in the list", { skip }, () => {
@@ -200,21 +225,45 @@ test("Claude gets the request from an empty folder, with the same flags as npm s
   assert.equal(read("claude-folder"), "");
   assert.equal(calls.length, 3);
   assert.ok(calls[0].includes("--no-video") && calls[0].includes("--caption-request") && calls[0].includes("dry"));
-  assert.ok(calls[1].includes("video") && calls[1].includes("--caption-reply"));
-  for (const call of calls.slice(0, 2)) assert.equal(call[call.indexOf("--network") + 1], "none");
-  assert.ok(!calls[1].some((a) => /projects|\.git/.test(a)));
+  assert.ok(calls[2].includes("video") && calls[2].includes("--caption-reply"));
+  for (const call of [calls[0], calls[2]]) assert.equal(call[call.indexOf("--network") + 1], "none");
+  assert.ok(!calls[2].some((a) => /projects|\.git/.test(a)));
 });
 
 test("the page gets the finished files only, and only this computer can reach it", { skip }, () => {
-  const page = (...options: string[]) => run("\n", "--no-ai-captions", ...options).calls.at(-1)!;
+  const page = (...options: string[]) => run("\n", "--no-ai-captions", ...options).calls[1];
   const mounted = (call: string[]) => call.filter((a) => a.startsWith("type=")).map((a) => a.replace(/^.*,dst=/, ""));
   const full = page();
-  assert.deepEqual(mounted(full), ["/results/card.png,readonly", "/results/video.mp4,readonly"]);
+  assert.deepEqual(mounted(full), ["/results,readonly", "/requests"]);
+  assert.deepEqual(readdirSync(join(home, "shown")).sort(), ["card.png", "status", "video.mp4"]);
   assert.equal(full[full.indexOf("--publish") + 1], "127.0.0.1::8080");
   assert.ok(full.includes("--read-only"));
   assert.equal(readFileSync(join(home, "opened"), "utf8").trim(), "http://localhost:49999");
-  assert.deepEqual(mounted(page("--no-video")), ["/results/card.png,readonly"]);
+  assert.deepEqual(mounted(page("--no-video")), ["/results,readonly"]);
   assert.equal(run("\n", "--no-ai-captions", "--no-page").calls.length, 2);
+});
+
+test("each mix picked on the page is made, and anything else in that folder is ignored", { skip }, () => {
+  write("repo/output/video.mp4", "from an earlier run");
+  picks = ["arcade 8bit-8", "link", "folder", "locked", "$(touch pwned) punk-10", "--network host", "../x punk-10", "arcade punk-10 --out", "arcade original"];
+  const { status, calls } = run("\n", "--no-ai-captions", "--design", "mint");
+  picks = ["pink punk-10"];
+  assert.equal(status, 0);
+  const chosen = (call: string[]) => ["--design", "--music"].map((name) => call[call.lastIndexOf(name) + 1]);
+  assert.deepEqual(calls.slice(2).map(chosen), [["arcade", "8bit-8"], ["arcade", "original"]]);
+  for (const call of calls.slice(2)) assert.equal(call[call.indexOf("--network") + 1], "none");
+  assert.ok(calls[1].includes("show") && calls[1].includes("mint"));
+  assert.equal(readFileSync(join(home, "shown/status"), "utf8"), "ready arcade original\n");
+  assert.equal(readFileSync(join(home, "repo/output/video.previous.mp4"), "utf8"), "from an earlier run");
+  assert.equal(readFileSync(join(home, "private"), "utf8"), "stolen words\n");
+  assert.ok(!existsSync(dirname(readFileSync(join(home, "shares-requests"), "utf8"))), "the temporary folder is gone");
+});
+
+test("without the page, the video is made with the design and music from the options", { skip }, () => {
+  const { calls } = run("\n", "--no-ai-captions", "--no-page", "--design", "sunny", "--music", "random");
+  assert.equal(calls.length, 2);
+  assert.ok(calls[1].includes("sunny") && calls[1].includes("random"));
+  assert.deepEqual(run("\n", "--music", "a b").args, []);
 });
 
 test("in the repository the image is built, and anywhere else it is downloaded", { skip }, () => {

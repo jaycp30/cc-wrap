@@ -32,6 +32,7 @@ COPY --from=video /app/video/node_modules ./video/node_modules
 COPY --from=app /app/dist ./dist
 COPY video ./video
 COPY fixtures/demo.json ./fixtures/demo.json
+RUN node video/scripts/previews.mjs
 COPY LICENSE THIRD-PARTY.md ./
 
 ENV NODE_ENV=production PRODUCER_HEADLESS_SHELL_PATH=/usr/bin/chromium-headless-shell CONTAINER=true \

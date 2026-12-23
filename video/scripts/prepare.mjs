@@ -1,14 +1,17 @@
-// Usage: node prepare.mjs [stats.json] [folder]
+// Usage: node prepare.mjs [stats.json] [folder] [design] [music]
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import * as fontkit from "fontkit";
 import "../shared/content.js";
-import { compose, toWav } from "../shared/score.js";
+import { DESIGNS, printed } from "../shared/designs.js";
+import { compose } from "../shared/music/index.js";
+import { toWav } from "../shared/music/sound.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const target = process.argv[3] ? resolve(process.argv[3]) : root;
+const design = DESIGNS[process.argv[4] ?? "pink"], music = process.argv[5] ?? "original";
 const at = (...parts) => join(root, ...parts);
 const to = (...parts) => join(target, ...parts);
 for (const dir of ["vendor", "generated"]) {
@@ -30,6 +33,9 @@ await build({
   bundle: true, minify: true, format: "iife", globalName: "THREE", legalComments: "inline",
   outfile: to("vendor/three.global.min.js"),
 });
+
+writeFileSync(to("generated/design.js"), `window.DESIGN = ${JSON.stringify(design)};\n`);
+writeFileSync(to("generated/design.css"), `:root { ${Object.entries(printed(design)).map(([name, color]) => `--${name}: ${color};`).join(" ")} }\n`);
 
 const GRID = 56; // points per em, across and down
 const font = fontkit.openSync(at(heading));
@@ -97,7 +103,7 @@ const demo = JSON.parse(readFileSync(at("../fixtures/demo.json"), "utf8"));
 writeFileSync(to("generated/demo-stats.js"), `window.DEMO_STATS = ${JSON.stringify(demo)};\n`);
 
 const stats = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], "utf8")) : demo;
-writeFileSync(to("generated/score.wav"), toWav(compose(CCWrap.buildContent(stats).schedule)));
+writeFileSync(to("generated/score.wav"), toWav(compose(music, CCWrap.buildContent(stats).schedule)));
 
 const counts = Object.entries(points).map(([char, p]) => `${char}:${p.length / 2}`).join(" ");
 console.log(`Prepared vendor/ and generated/. Points per digit: ${counts}`);

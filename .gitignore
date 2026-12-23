@@ -8,6 +8,7 @@ aliases*.json
 stats*.json
 video/vendor/
 video/generated/
+video/previews/
 video/.hyperframes/
 video/renders/
 .DS_Store

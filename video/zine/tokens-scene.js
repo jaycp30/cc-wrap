@@ -2,6 +2,7 @@
   const W = 1080, H = 1920, COUNT = 9000;
   const LEFT = 120, WIDTH = 748, SPACING = -0.024;
   const font = window.HEADING_FONT;
+  const ink = (color) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255);
 
   function place(digits) {
     const size = Math.min(330, Math.floor(WIDTH / Ink.headingWidth(digits, 1, SPACING)));
@@ -57,7 +58,7 @@
     geometry.setAttribute("mixer", new THREE.BufferAttribute(mix, 4)); // two random numbers, final size, 1 if not in a digit
 
     const material = new THREE.ShaderMaterial({
-      uniforms: { time: { value: 0 }, depth: { value: 2600 } },
+      uniforms: { time: { value: 0 }, depth: { value: 2600 }, dark: { value: ink(Ink.BLUE) }, bright: { value: ink(Ink.RED) }, square: { value: DESIGN.dots === "square" } },
       transparent: true, depthTest: false, depthWrite: false, blending: THREE.NormalBlending,
       vertexShader: `
         attribute vec3 loose, goal; attribute vec4 mixer;
@@ -81,12 +82,15 @@
           blue = step(0.12 + mixer.y * 0.75, time);
         }`,
       fragmentShader: `
+        uniform vec3 dark, bright;
+        uniform bool square;
         varying float blue, radius;
         void main() {
-          float d = length(gl_PointCoord - 0.5) * (radius * 2.0 + 2.0);
+          vec2 off = abs(gl_PointCoord - 0.5);
+          float d = (square ? max(off.x, off.y) : length(off)) * (radius * 2.0 + 2.0);
           float cover = clamp(radius - d + 0.5, 0.0, 1.0) * step(0.3, radius);
           if (cover <= 0.0) discard;
-          gl_FragColor = vec4(mix(vec3(1.0, 0.353, 0.235), vec3(0.122, 0.208, 0.722), blue), cover);
+          gl_FragColor = vec4(mix(bright, dark, blue), cover);
         }`,
     });
 
