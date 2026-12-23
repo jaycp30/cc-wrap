@@ -24,3 +24,13 @@ Tick an item only after explaining it out loud without looking at the code.
 
 - [ ] The six questions in `docs/container-lab.md`
 - [ ] Why reading history happens on the Mac and drawing happens in the container
+
+## The video
+
+- [ ] Why Three.js passed the speed test, and what the 60-second figure is based on
+- [ ] Why every frame must be drawable on its own, in any order
+- [ ] Why scene content and visual style are kept in separate layers
+- [ ] Why Three.js sits in `video/vendor/`, and what the strict check still covers
+- [ ] Why a skipped scene can change the other scenes' lengths but never the 60-second total (`schedule` in `video/shared/content.js`)
+- [ ] How two scenes hand over without overlapping, using the red dot from scene 6 to 7 as the example (`video/zine/clock.js`)
+- [ ] Why the test profiles found problems that the demo profile hid

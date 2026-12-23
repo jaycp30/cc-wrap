@@ -3,6 +3,8 @@
 Used once, by the developer, in Claude Code. The result is a fixed template that every user's
 stats are poured into. Users never run this prompt.
 
+The approved storyboard in `video/STORYBOARD.md` replaces the scene table, length and safe areas below.
+
 ---
 
 /hyperframes

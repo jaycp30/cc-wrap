@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8" /></head>
+<body>
+<template>
+  <style>
+    #guests-headline { top: 310px; }
+    #guests-note { width: 660px; font-size: 34px; line-height: 40px; }
+    .guests-badge { position: absolute; width: 310px; height: 214px; box-sizing: border-box; border: 5px solid var(--blue); background: #fce9ef; color: var(--blue); text-align: center; }
+    .guests-badge.is-red { border-color: var(--red); }
+    .guests-badge p { margin: 0; white-space: nowrap; }
+    .guests-top { background: var(--blue); color: var(--paper); font: 700 28px/46px "Courier Prime"; }
+    .is-red .guests-top { background: var(--red); color: var(--overlap); }
+    .guests-name { margin-top: 36px !important; font: 400 42px/42px "Bowlby One"; letter-spacing: -0.02em; font-kerning: none; }
+    .guests-days { margin-top: 16px !important; font: 700 30px/30px "Courier Prime"; }
+  </style>
+  <div id="root" data-composition-id="guests" data-width="1080" data-height="1920">
+    <div class="paper"></div>
+    <canvas id="guests-field" class="ink" width="1080" height="1920" data-layout-allow-overflow></canvas>
+    <h1 id="guests-headline" class="heading"></h1>
+    <div id="guests-badges" data-layout-allow-overflow></div>
+    <p id="guests-note" class="note"></p>
+  </div>
+  <script>
+    (() => {
+      const scene = Ink.scene("guests");
+      if (!scene) return;
+      const { headline, badges, caption, seconds, sway } = scene;
+      const tl = gsap.timeline({ paused: true });
+      const leaves = seconds - 0.45;
+
+      const field = Ink.halftone(Ink.RED, 30, 0.4), shadow = Ink.halftone(Ink.BLUE, 38, 1.1);
+      Ink.paint(tl, seconds, document.getElementById("guests-field"), (ctx, t) => {
+        ctx.globalCompositeOperation = "source-over";
+        field(ctx, Ink.tide(1300, 1, 0.95, sway(t)));
+        const dark = 0.8 * Ink.easeOut(Ink.during(t, 0.1, 0.8)) * (1 - Ink.during(t, leaves, 0.4));
+        ctx.globalCompositeOperation = "multiply"; // the second ink prints over the first
+        if (dark > 0) shadow(ctx, (x, y) => ((y - 1500) / 520) * Ink.clamp(1 - x / Ink.W) * dark);
+      });
+
+      Ink.setText("guests-headline", headline);
+      Ink.stamp(tl, "#guests-headline", 0.08);
+
+      const TILT = [-2, 1.5, 1, -1.5, -1, 2];
+      badges.forEach(({ name, label }, i) => {
+        const badge = Ink.add("guests-badges", "div", `guests-badge${i % 4 === 0 || i % 4 === 3 ? " is-red" : ""}`, "", {
+          left: `${122 + (i % 2) * 345}px`, top: `${436 + Math.floor(i / 2) * 240}px`,
+        });
+        badge.id = `guests-badge-${i}`;
+        for (const [part, text] of [["top", "VISITOR"], ["name", name], ["days", label]]) Ink.add(badge.id, "p", `guests-${part}`, text);
+        badge.children[1].style.fontSize = `${Ink.fitLine(name, 42, 262)}px`;
+
+        const lands = 0.3 + i * 0.2;
+        tl.fromTo(badge, { opacity: 0, scale: 1.9, rotation: TILT[i] * 7 }, { opacity: 1, scale: 1, rotation: TILT[i], duration: 0.2, ease: "power3.in" }, lands);
+        // Each slap knocks the badge before it.
+        if (i > 0) tl.to(`#guests-badge-${i - 1}`, { rotation: TILT[i - 1] * -0.6, duration: 0.08, ease: "power2.out" }, lands + 0.2);
+        // They peel off and drop, last one first.
+        tl.to(badge, { y: 1700, rotation: TILT[i] * 9, duration: 0.36, ease: "power2.in" }, leaves + (badges.length - 1 - i) * 0.016);
+      });
+
+      Ink.setText("guests-note", caption).style.top = `${444 + Math.ceil(badges.length / 2) * 240}px`;
+      Ink.stamp(tl, "#guests-note", 0.3 + badges.length * 0.2 + 0.25);
+      Ink.wipe(tl, ["#guests-headline", "#guests-note"], leaves);
+      window.__timelines["guests"] = tl;
+    })();
+  </script>
+</template>
+</body>
+</html>

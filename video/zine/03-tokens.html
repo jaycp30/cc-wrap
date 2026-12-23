@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8" /></head>
+<body>
+<template>
+  <style>
+    #tokens-headline { top: 310px; width: 760px; font-size: 70px; white-space: nowrap; }
+    #tokens-unit { top: 776px; font-size: 92px; }
+    #tokens-note { top: 896px; width: 560px; }
+  </style>
+  <div id="root" data-composition-id="tokens" data-width="1080" data-height="1920">
+    <div class="paper"></div>
+    <canvas id="tokens-field" class="ink" width="1080" height="1920" data-layout-allow-overflow></canvas>
+    <h1 id="tokens-headline" class="heading"></h1>
+    <!-- The checker measures the empty space under the digits. The visible number is inside every safe area. -->
+    <p id="tokens-digits" class="heading digits" data-layout-allow-occlusion data-layout-allow-safe-zone></p>
+    <canvas id="tokens-dots" class="ink" width="1080" height="1920" data-layout-allow-overflow></canvas>
+    <h2 id="tokens-unit" class="heading"></h2>
+    <p id="tokens-note" class="note"></p>
+  </div>
+  <script>
+    (() => {
+      const { headline, digits, unit, caption } = window.CONTENT.tokens;
+      const SECONDS = 5;
+      const tl = gsap.timeline({ paused: true });
+      for (const [id, text] of [["headline", headline], ["unit", unit], ["note", caption]]) {
+        document.getElementById(`tokens-${id}`).textContent = text;
+      }
+
+      if (!unit) document.getElementById("tokens-note").style.top = "790px"; // small totals have no "million" line
+
+      window.tokensScene.print(document.getElementById("tokens-digits"), digits);
+
+      const field = Ink.halftone(Ink.RED, 30, 0.4);
+      Ink.paint(tl, SECONDS, document.getElementById("tokens-field"), (ctx, t) => {
+        field(ctx, Ink.tide(1040, Ink.easeOut(Ink.during(t, 0.15, 1.3)), 0.95, t));
+      });
+      const render = window.tokensScene.create(document.getElementById("tokens-dots"), digits, window.CONTENT.journey.months);
+      Ink.onEachFrame(tl, SECONDS, render);
+
+      Ink.stamp(tl, "#tokens-headline", 1.7);
+      Ink.stamp(tl, "#tokens-digits", 2.1);
+      Ink.stamp(tl, "#tokens-unit", 2.3);
+      Ink.stamp(tl, "#tokens-note", 2.6);
+      Ink.wipe(tl, ["#tokens-headline", "#tokens-unit", "#tokens-note"], 4.88);
+      window.__timelines["tokens"] = tl;
+    })();
+  </script>
+</template>
+</body>
+</html>

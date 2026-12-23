@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8" /></head>
+<body>
+<template>
+  <style>
+    #start-headline { top: 326px; width: 768px; }
+    /* The full stop is a real circle, so it can grow until it fills the frame. */
+    #start-stop { display: inline-block; width: 0.3em; height: 0.3em; margin-left: 0.07em; border-radius: 50%; background: var(--red); }
+  </style>
+  <div id="root" data-composition-id="start" data-width="1080" data-height="1920">
+    <div class="paper"></div>
+    <canvas id="start-ink" class="ink" width="1080" height="1920"></canvas>
+    <h1 id="start-headline" class="heading"><span id="start-text" data-layout-allow-occlusion></span><span id="start-stop" data-layout-allow-overflow data-layout-allow-occlusion></span></h1>
+  </div>
+  <script>
+    (() => {
+      const { headline } = window.CONTENT.start;
+      const SECONDS = 3;
+      const tl = gsap.timeline({ paused: true });
+
+      document.getElementById("start-text").textContent = headline;
+      document.getElementById("start-headline").style.fontSize = `${Ink.fitWords(headline, 122, 690)}px`;
+
+      // The prompt. Scene 12 draws the same marks in the same place, as a winking face.
+      const blinks = [[0.25, 0.5], [0.75, 1], [1.75, 2]];
+      Ink.paint(tl, SECONDS, document.getElementById("start-ink"), (ctx, t) => {
+        ctx.strokeStyle = Ink.BLUE;
+        ctx.lineWidth = 54;
+        ctx.beginPath();
+        ctx.moveTo(350, 1270);
+        ctx.lineTo(480, 1360);
+        ctx.lineTo(350, 1450);
+        ctx.stroke();
+        if (blinks.some(([off, on]) => t >= off && t < on)) return;
+        ctx.fillStyle = Ink.BLUE;
+        ctx.fillRect(640, 1397, 200, 54);
+      });
+
+      Ink.stamp(tl, "#start-text", 0.6);
+      tl.fromTo("#start-stop", { y: -700 }, { y: 0, duration: 0.55, ease: "bounce.out" }, 0.95);
+      tl.fromTo("#start-stop", { scale: 1 }, { scale: 1.35, duration: 0.14, repeat: 1, yoyo: true, ease: "sine.inOut" }, 1.95);
+      // force3D off: the circle is redrawn at full size instead of being stretched and blurred.
+      tl.to("#start-stop", { scale: 95, duration: 0.62, ease: "power3.in", force3D: false }, 2.33);
+      window.__timelines["start"] = tl;
+    })();
+  </script>
+</template>
+</body>
+</html>

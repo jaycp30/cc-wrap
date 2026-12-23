@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8" /></head>
+<body>
+<template>
+  <style>
+    #rhythm-headline { top: 310px; white-space: nowrap; }
+    #rhythm-note { top: 400px; white-space: nowrap; }
+    .rhythm-center { position: absolute; left: 250px; width: 400px; margin: 0; text-align: center; white-space: nowrap; }
+    #rhythm-hour { top: 830px; color: var(--overlap); font: 400 70px/80px "Bowlby One"; letter-spacing: -0.02em; }
+    #rhythm-top, #rhythm-bottom { color: var(--blue); font: 700 32px/36px "Courier Prime"; }
+    #rhythm-top { top: 494px; }
+    #rhythm-bottom { top: 1208px; }
+  </style>
+  <div id="root" data-composition-id="rhythm" data-width="1080" data-height="1920">
+    <div class="paper"></div>
+    <canvas id="rhythm-field" class="ink" width="1080" height="1920" data-layout-allow-overflow></canvas>
+    <canvas id="rhythm-clock" class="ink" width="1080" height="1920" data-layout-allow-overflow></canvas>
+    <h1 id="rhythm-headline" class="heading"></h1>
+    <p id="rhythm-note" class="note"></p>
+    <p id="rhythm-top" class="rhythm-center"></p>
+    <p id="rhythm-hour" class="rhythm-center"></p>
+    <p id="rhythm-bottom" class="rhythm-center"></p>
+  </div>
+  <script>
+    (() => {
+      const scene = Ink.scene("rhythm");
+      const { headline, caption, center, top, bottom, seconds, sway, next } = scene;
+      const { DOT, FACE, bars, ends, line } = window.clock;
+      const tl = gsap.timeline({ paused: true });
+      const ring = bars(scene);
+      const turn = 0.9, starts = 0.36, reveal = starts + turn + 0.06;
+
+      const field = Ink.halftone(Ink.RED, 30, 0.4);
+      Ink.paint(tl, seconds, document.getElementById("rhythm-field"), (ctx, t) => {
+        if (t > 0.2) field(ctx, Ink.tide(1300, Ink.easeOut(Ink.during(t, 0.2, 1)), 0.95, sway(t)));
+      });
+
+      Ink.paint(tl, seconds, document.getElementById("rhythm-clock"), (ctx, t) => {
+        // The tools scene takes the clock over as it stands. Any other scene needs it out of the way.
+        const away = next === "tools" ? 0 : Ink.easeInOut(Ink.during(t, seconds - 0.4, 0.38));
+        const p = Ink.easeInOut(Ink.during(t, 0, 0.42));
+        const beat = 1 + 0.05 * Math.sin(Math.PI * Ink.during(t, reveal, 0.25));
+        Ink.dot(ctx, Ink.mix(DOT.x, FACE.x, p), Ink.mix(DOT.y, FACE.y, p), Ink.mix(DOT.r, FACE.r, p) * beat * (1 - away), Ink.RED);
+        ring.forEach((bar, i) => {
+          const grow = Ink.pop(Ink.during(t, starts + (i / ring.length) * turn, 0.3)) * (1 - away);
+          if (grow <= 0.03) return;
+          // The busiest bars turn red, and reach out for a moment, once the hand has been all the way round.
+          const isRed = bar.isMarked && t >= reveal;
+          const reach = isRed ? 0.22 * Math.sin(Math.PI * Ink.during(t, reveal, 0.3)) : 0;
+          line(ctx, ends(bar, grow + reach), bar.width, isRed ? Ink.RED : Ink.BLUE);
+        });
+      });
+
+      Ink.setText("rhythm-headline", headline).style.fontSize = `${Ink.fitLine(headline, 72, 760)}px`;
+      for (const [id, text] of [["note", caption], ["hour", center], ["top", top], ["bottom", bottom]]) Ink.setText(`rhythm-${id}`, text);
+      document.getElementById("rhythm-note").style.fontSize = `${Ink.fitMono(caption, 40, 730)}px`;
+      Ink.stamp(tl, "#rhythm-top", starts);
+      Ink.stamp(tl, "#rhythm-bottom", starts + turn / 2);
+      Ink.stamp(tl, "#rhythm-hour", reveal);
+      Ink.stamp(tl, "#rhythm-headline", reveal);
+      Ink.stamp(tl, "#rhythm-note", reveal + 0.08);
+      Ink.wipe(tl, ["#rhythm-headline", "#rhythm-note", ".rhythm-center"], seconds - (next === "tools" ? 0.12 : 0.42));
+      window.__timelines["rhythm"] = tl;
+    })();
+  </script>
+</template>
+</body>
+</html>

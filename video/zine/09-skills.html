@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8" /></head>
+<body>
+<template>
+  <style>
+    #skills-headline { top: 310px; }
+    #skills-strips p { position: absolute; margin: 0; white-space: nowrap; font: 700 38px/58px "Courier Prime"; color: var(--blue); }
+    #skills-strips .skills-tape { height: 58px; box-sizing: border-box; padding: 0 18px; background: var(--blue); color: var(--paper); }
+    #skills-strips .skills-tape.is-red { background: var(--red); color: var(--overlap); }
+    #skills-strips .skills-first { height: 92px; line-height: 92px; font-family: "Bowlby One"; font-weight: 400; letter-spacing: -0.02em; font-kerning: none; }
+    #skills-strips .skills-uses { left: 640px; width: 140px; text-align: right; }
+    #skills-strips .skills-uses-first { font: 400 52px/92px "Bowlby One"; letter-spacing: -0.02em; }
+  </style>
+  <div id="root" data-composition-id="skills" data-width="1080" data-height="1920">
+    <div class="paper"></div>
+    <canvas id="skills-field" class="ink" width="1080" height="1920" data-layout-allow-overflow></canvas>
+    <canvas id="skills-cable" class="ink" width="1080" height="1920" data-layout-allow-overflow></canvas>
+    <h1 id="skills-headline" class="heading"></h1>
+    <div id="skills-strips" data-layout-allow-overflow></div>
+  </div>
+  <script>
+    (() => {
+      const scene = Ink.scene("skills");
+      if (!scene) return;
+      const { headline, strips, seconds, sway, next } = scene;
+      const tl = gsap.timeline({ paused: true });
+      const leaves = seconds - 0.5;
+      const FIRST = { x: 122, y: 416, h: 92 }, PRINT = 0.24;
+
+      // Ten to four come out quickly. The last three each get a moment of their own.
+      const prints = [];
+      let clock = 0.3;
+      for (let rank = strips.length; rank >= 1; rank--) {
+        prints[rank] = clock;
+        clock += rank > 4 ? 0.13 : rank === 4 ? 0.4 : 0.5;
+      }
+
+      const pitch = strips.length > 1 ? Math.min(96, 684 / (strips.length - 1)) : 0;
+      const tapes = strips.map(({ rank, name, label }) => {
+        const isFirst = rank === 1, isRed = rank % 2 === 1;
+        const y = isFirst ? FIRST.y : 528 + (rank - 2) * pitch;
+        const text = isFirst ? `1. ${name}` : name;
+        const size = isFirst ? Ink.fitLine(text, 64, 480) : Ink.fitMono(text, 38, 420);
+        const width = Math.ceil(isFirst ? Ink.headingWidth(text, size) : text.length * size * 0.6) + 36;
+        const parts = [];
+        if (!isFirst) parts.push(Ink.add("skills-strips", "p", "", String(rank), { left: "122px", top: `${y}px` }));
+        const tape = Ink.add("skills-strips", "p", `skills-tape${isRed ? " is-red" : ""}${isFirst ? " skills-first" : ""}`, text, {
+          left: `${isFirst ? FIRST.x : 190 + ((rank * 37) % 3) * 9}px`, top: `${y}px`, width: `${width}px`, fontSize: `${size}px`,
+          rotate: isFirst ? "0deg" : `${((rank % 3) - 1) * 0.5}deg`,
+        });
+        parts.push(tape);
+        parts.push(Ink.add("skills-strips", "p", `skills-uses${isFirst ? " skills-uses-first" : ""}`, label, { top: `${y}px` }));
+        if (isFirst) parts.at(-1).style.fontSize = `${Ink.fitLine(label, 52, 130)}px`;
+        for (const part of parts) if (part !== tape) Ink.stamp(tl, part, prints[rank] + 0.08);
+        if (!isFirst) tl.to(parts, { x: -1000, duration: 0.3, ease: "power2.in" }, leaves + (strips.length - rank) * 0.014);
+        else Ink.wipe(tl, parts.at(-1), leaves - 0.05);
+        return { tape, rank, width };
+      });
+      // Tape comes out of the label maker from left to right.
+      Ink.onEachFrame(tl, seconds, (t) => {
+        for (const { tape, rank } of tapes) {
+          const hidden = 100 * (1 - Ink.easeOut(Ink.during(t, prints[rank], PRINT)));
+          tape.style.clipPath = `inset(-4px ${hidden}% -4px 0)`;
+          tape.style.visibility = hidden >= 100 || (rank === 1 && t >= leaves) ? "hidden" : "visible";
+        }
+      });
+
+      const field = Ink.halftone(Ink.BLUE, 34, 0.9);
+      Ink.paint(tl, seconds, document.getElementById("skills-field"), (ctx, t) => {
+        const rise = Ink.easeOut(Ink.during(t, 0.05, 0.9)) * (1 - Ink.easeInOut(Ink.during(t, leaves, 0.42)));
+        if (rise > 0) field(ctx, Ink.tide(1290, rise, 0.8, sway(t)));
+      });
+
+      // The winning tape is pulled thin and becomes the first cable of the next scene, or slides away.
+      const splatter = Ink.splatter(10, 24, 220), { width } = tapes[0];
+      Ink.paint(tl, seconds, document.getElementById("skills-cable"), (ctx, t) => {
+        splatter(ctx, FIRST.x + width, FIRST.y + FIRST.h / 2, 20, Ink.during(t, prints[1] + PRINT * 0.6, 0.45), Ink.RED);
+        if (t < leaves) return;
+        ctx.fillStyle = Ink.RED;
+        if (next === "mcp") {
+          const p = Ink.easeInOut(Ink.during(t, leaves, 0.45));
+          const h = Ink.mix(FIRST.h, 26, p), y = Ink.mix(FIRST.y + FIRST.h / 2, 470, p);
+          ctx.fillRect(FIRST.x, y - h / 2, Ink.mix(width, Ink.W - FIRST.x, p), h);
+        } else {
+          ctx.fillRect(FIRST.x - 1000 * Ink.during(t, leaves, 0.4) ** 2, FIRST.y, width, FIRST.h);
+        }
+      });
+
+      Ink.setText("skills-headline", headline);
+      Ink.stamp(tl, "#skills-headline", 0.1);
+      Ink.wipe(tl, "#skills-headline", leaves);
+      window.__timelines["skills"] = tl;
+    })();
+  </script>
+</template>
+</body>
+</html>

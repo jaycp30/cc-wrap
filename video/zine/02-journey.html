@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8" /></head>
+<body>
+<template>
+  <style>
+    #journey-headline { top: 326px; width: 760px; font-size: 78px; white-space: nowrap; }
+    #journey-note { top: 416px; width: 700px; }
+    .journey-month { position: absolute; width: 160px; margin: -24px 0 0 -80px; text-align: center; color: var(--overlap); font: 700 36px/48px "Courier Prime"; }
+  </style>
+  <div id="root" data-composition-id="journey" data-width="1080" data-height="1920">
+    <div class="paper"></div>
+    <canvas id="journey-ink" class="ink" width="1080" height="1920" data-layout-allow-overflow></canvas>
+    <h1 id="journey-headline" class="heading"></h1>
+    <p id="journey-note" class="note"></p>
+    <div id="journey-labels"></div>
+  </div>
+  <script>
+    (() => {
+      const { months, biggest, headlineFor, activeDays, caption } = window.CONTENT.journey;
+      const SECONDS = 4;
+      const tl = gsap.timeline({ paused: true });
+      const { spots, center } = window.monthDots(months);
+
+      // Dots leave the big red circle in calendar order, except the biggest month, which goes last.
+      const order = months.map((_, i) => i).filter((i) => i !== biggest).concat(biggest);
+      const gap = Math.min(0.14, 1.05 / months.length);
+      const FLIGHT = 0.34;
+      const launch = [];
+      order.forEach((month, turn) => { launch[month] = 0.42 + turn * gap + (month === biggest && months.length > 1 ? 0.22 : 0); });
+      const impact = launch[biggest] + FLIGHT;
+
+      const field = Ink.halftone(Ink.BLUE, 34, 0.9);
+      const splash = Ink.random(9);
+      const drops = Array.from({ length: 26 }, () => ({ angle: splash() * Math.PI * 2, reach: 60 + splash() * 190, size: 5 + splash() * 11 }));
+
+      Ink.paint(tl, SECONDS, document.getElementById("journey-ink"), (ctx, t) => {
+        const rise = Ink.easeOut(Ink.during(t, impact - 0.1, 0.7)) * (1 - Ink.easeInOut(Ink.during(t, 3.5, 0.45)));
+        if (rise > 0) field(ctx, Ink.tide(1290, rise, 0.8, t));
+
+        // What is left of the circle shrinks as months leave it, so the ink adds up.
+        const left = spots.reduce((area, s, i) => area + s.r ** 2 * (1 - Ink.during(t, launch[i], 0.12)), 0);
+        const shrink = Ink.easeOut(Ink.during(t, 0.03, 0.44));
+        Ink.dot(ctx, center.x, center.y, 1700 * (1 - shrink) + Math.sqrt(left) * shrink, Ink.RED);
+
+        const squeeze = 1 - 0.06 * Ink.easeInOut(Ink.during(t, 3.75, 0.25));
+        spots.forEach((s, i) => {
+          const p = Ink.easeOut(Ink.during(t, launch[i], FLIGHT));
+          if (p === 0) return;
+          const bump = Math.sin(Math.PI * Ink.during(t, launch[i] + FLIGHT, 0.2)) * (i === biggest ? 0.16 : 0.07);
+          Ink.dot(ctx, center.x + (s.x - center.x) * p, center.y + (s.y - center.y) * p, s.r * (1 + bump) * squeeze, Ink.RED);
+        });
+
+        const burst = Ink.during(t, impact, 0.45), home = spots[biggest];
+        if (burst > 0 && burst < 1) {
+          for (const d of drops) {
+            const r = home.r + d.reach * Ink.easeOut(burst);
+            Ink.dot(ctx, home.x + Math.cos(d.angle) * r, home.y + Math.sin(d.angle) * r, d.size * (1 - burst), Ink.RED);
+          }
+        }
+      });
+
+      // The headline counts up as each month lands.
+      const headline = document.getElementById("journey-headline");
+      const landed = (t) => months.reduce((sum, m, i) => sum + (t >= launch[i] + FLIGHT ? m.days : 0), 0);
+      Ink.onEachFrame(tl, SECONDS, (t) => {
+        headline.textContent = headlineFor(t >= impact ? activeDays : Math.min(activeDays, landed(t)));
+      });
+      const firstLanding = Math.min(...launch) + FLIGHT;
+      Ink.stamp(tl, "#journey-headline", firstLanding);
+
+      document.getElementById("journey-note").textContent = caption;
+      Ink.stamp(tl, "#journey-note", impact + 0.1);
+
+      const labels = document.getElementById("journey-labels");
+      months.forEach((m, i) => {
+        const label = document.createElement("p");
+        label.id = `journey-month-${i}`;
+        label.className = "journey-month";
+        label.textContent = m.label;
+        label.style.left = `${spots[i].x}px`;
+        label.style.top = `${spots[i].y}px`;
+        labels.append(label);
+        tl.fromTo(label, { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.18, ease: "back.out(2)" }, launch[i] + FLIGHT - 0.08);
+      });
+
+      // The biggest month shakes the art. The headline stays still so it can be read.
+      [[14, -8], [-10, 6], [6, -3], [0, 0]].forEach(([y, x], k) => tl.to(["#journey-ink", "#journey-labels"], { x, y, duration: 0.05, ease: "none" }, impact + k * 0.05));
+      tl.to(["#journey-headline", "#journey-note", ".journey-month"], { opacity: 0, duration: 0.1, ease: "none" }, 3.88);
+      window.__timelines["journey"] = tl;
+    })();
+  </script>
+</template>
+</body>
+</html>

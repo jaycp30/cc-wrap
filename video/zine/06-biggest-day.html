@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8" /></head>
+<body>
+<template>
+  <style>
+    #biggest-headline { top: 310px; }
+    /* The number sits in a box as big as the dot, so both turn around the same point. */
+    #biggest-digits { position: absolute; margin: 0; text-align: center; color: var(--overlap); font-family: "Bowlby One"; letter-spacing: -0.03em; }
+    #biggest-unit { top: 962px; font-size: 84px; white-space: nowrap; }
+    #biggest-note { top: 1064px; width: 650px; }
+  </style>
+  <div id="root" data-composition-id="biggest-day" data-width="1080" data-height="1920">
+    <div class="paper"></div>
+    <canvas id="biggest-ink" class="ink" width="1080" height="1920" data-layout-allow-overflow></canvas>
+    <h1 id="biggest-headline" class="heading"></h1>
+    <p id="biggest-digits" data-layout-allow-orbit data-layout-allow-overflow data-layout-allow-safe-zone></p>
+    <h2 id="biggest-unit" class="heading"></h2>
+    <p id="biggest-note" class="note"></p>
+  </div>
+  <script>
+    (() => {
+      const { headline, digits, unit, caption, squares, seconds, sway } = Ink.scene("biggest-day");
+      const { DOT } = window.clock;
+      const tl = gsap.timeline({ paused: true });
+      const leaves = seconds - 0.45, marks = 1.2;
+
+      // It rolls in without slipping: every radius travelled is one radian of turn.
+      const FROM = -DOT.r - 20;
+      const rollX = (t) => {
+        const p = Ink.during(t, 0.08, 0.72);
+        return Ink.mix(FROM, DOT.x, Ink.easeOut(p)) + 26 * Math.sin(Math.PI * Ink.during(t, 0.62, 0.34)) * (p < 1 ? p : 1);
+      };
+
+      const rows = Math.ceil((squares.before + squares.days) / 7), pitch = Math.min(128, 640 / rows);
+      const cells = Array.from({ length: squares.days }, (_, i) => {
+        const cell = squares.before + i;
+        return { x: 90 + (cell % 7) * 150, y: 1330 + Math.floor(cell / 7) * pitch, isMarked: squares.isMarked(i + 1), appears: 0.5 + (i / squares.days) * 0.6, order: i };
+      });
+
+      const field = Ink.halftone(Ink.RED, 30, 0.4), splatter = Ink.splatter(14, 18, 130);
+      const height = pitch - 24;
+      Ink.paint(tl, seconds, document.getElementById("biggest-ink"), (ctx, t) => {
+        const ebb = 1 - Ink.easeInOut(Ink.during(t, 0, 0.5));
+        if (ebb > 0) field(ctx, Ink.tide(1300, ebb, 0.95, sway(t)));
+
+        for (const c of cells) {
+          const size = Ink.pop(Ink.during(t, c.appears, 0.22));
+          if (size <= 0) continue;
+          const falls = Ink.during(t, leaves + (c.x / Ink.W) * 0.1, 0.32) ** 2 * 760;
+          const stamped = c.isMarked && t >= marks;
+          const grow = size + (stamped ? 0.1 + 0.35 * (1 - Ink.easeOut(Ink.during(t, marks, 0.2))) : 0);
+          ctx.fillStyle = stamped ? Ink.RED : Ink.BLUE;
+          ctx.fillRect(c.x - 62 * grow, c.y + falls - (height / 2) * grow, 124 * grow, height * grow);
+        }
+        // A month has one marked day. A streak marks them all, which would be too many drops.
+        const marked = cells.filter((c) => c.isMarked);
+        if (marked.length === 1) splatter(ctx, marked[0].x, marked[0].y, 50, Ink.during(t, marks, 0.4), Ink.RED);
+
+        Ink.dot(ctx, rollX(t), DOT.y, DOT.r, Ink.RED);
+      });
+
+      const number = Ink.setText("biggest-digits", digits);
+      Object.assign(number.style, {
+        left: `${DOT.x - DOT.r}px`, top: `${DOT.y - DOT.r}px`, width: `${DOT.r * 2}px`, height: `${DOT.r * 2}px`,
+        fontSize: `${Ink.fitLine(digits, 250, 390)}px`, lineHeight: `${DOT.r * 2}px`,
+      });
+      Ink.onEachFrame(tl, seconds, (t) => {
+        const x = rollX(t) - DOT.x;
+        number.style.transform = `translateX(${x}px) rotate(${x / DOT.r}rad)`;
+      });
+
+      Ink.setText("biggest-headline", headline).style.fontSize = `${Ink.fitLine(headline, 72, 760)}px`;
+      Ink.setText("biggest-unit", unit).style.fontSize = `${Ink.fitLine(unit, 84, 650)}px`;
+      Ink.setText("biggest-note", caption);
+      Ink.stamp(tl, "#biggest-headline", 0.5);
+      Ink.stamp(tl, "#biggest-unit", 0.8);
+      Ink.stamp(tl, "#biggest-note", 0.95);
+      Ink.wipe(tl, ["#biggest-headline", "#biggest-unit", "#biggest-note"], leaves);
+      Ink.wipe(tl, "#biggest-digits", seconds - 0.12);
+      window.__timelines["biggest-day"] = tl;
+    })();
+  </script>
+</template>
+</body>
+</html>

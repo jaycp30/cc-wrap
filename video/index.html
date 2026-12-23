@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-composition-variables='[{"id":"stats","type":"string","label":"stats.json as text (empty uses the made-up demo)","default":""}]'>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1080, height=1920" />
+  <title>cc-wrap</title>
+  <link rel="stylesheet" href="zine/zine.css" />
+  <script src="vendor/gsap.min.js"></script>
+  <script src="vendor/three.global.min.js"></script>
+  <script src="generated/heading-font.js"></script>
+  <script src="generated/demo-stats.js"></script>
+  <script src="shared/content.js"></script>
+  <script src="zine/ink.js"></script>
+  <script src="zine/month-dots.js"></script>
+  <script src="zine/tokens-scene.js"></script>
+  <script src="zine/clock.js"></script>
+  <script src="zine/face.js"></script>
+</head>
+<body>
+  <div id="main" data-composition-id="main" data-start="0" data-width="1080" data-height="1920" data-duration="60">
+    <div id="scene-start" data-composition-id="start" data-composition-src="zine/01-start.html" data-start="0" data-duration="3" data-track-index="1" data-width="1080" data-height="1920"></div>
+    <div id="scene-journey" data-composition-id="journey" data-composition-src="zine/02-journey.html" data-start="3" data-duration="4" data-track-index="1" data-width="1080" data-height="1920"></div>
+    <div id="scene-tokens" data-composition-id="tokens" data-composition-src="zine/03-tokens.html" data-start="7" data-duration="5" data-track-index="1" data-width="1080" data-height="1920"></div>
+    <div id="scene-models" data-composition-id="models" data-composition-src="zine/04-models.html" data-start="12" data-duration="6" data-track-index="1" data-width="1080" data-height="1920"></div>
+    <div id="scene-guests" data-composition-id="guests" data-composition-src="zine/05-guests.html" data-start="18" data-duration="4" data-track-index="1" data-width="1080" data-height="1920"></div>
+    <div id="scene-biggest-day" data-composition-id="biggest-day" data-composition-src="zine/06-biggest-day.html" data-start="22" data-duration="4" data-track-index="1" data-width="1080" data-height="1920"></div>
+    <div id="scene-rhythm" data-composition-id="rhythm" data-composition-src="zine/07-rhythm.html" data-start="26" data-duration="4" data-track-index="1" data-width="1080" data-height="1920"></div>
+    <div id="scene-tools" data-composition-id="tools" data-composition-src="zine/08-tools.html" data-start="30" data-duration="4" data-track-index="1" data-width="1080" data-height="1920"></div>
+    <div id="scene-skills" data-composition-id="skills" data-composition-src="zine/09-skills.html" data-start="34" data-duration="6" data-track-index="1" data-width="1080" data-height="1920"></div>
+    <div id="scene-mcp" data-composition-id="mcp" data-composition-src="zine/10-mcp.html" data-start="40" data-duration="6" data-track-index="1" data-width="1080" data-height="1920"></div>
+    <div id="scene-shipped" data-composition-id="shipped" data-composition-src="zine/11-shipped.html" data-start="46" data-duration="4" data-track-index="1" data-width="1080" data-height="1920"></div>
+    <div id="scene-personality" data-composition-id="personality" data-composition-src="zine/12-personality.html" data-start="50" data-duration="6" data-track-index="1" data-width="1080" data-height="1920"></div>
+    <div id="scene-card" data-composition-id="card" data-composition-src="zine/13-card.html" data-start="56" data-duration="4" data-track-index="1" data-width="1080" data-height="1920"></div>
+  </div>
+  <script>
+    window.__timelines = window.__timelines || {};
+    window.__timelines["main"] = gsap.timeline({ paused: true });
+    // Runs before any scene mounts. Scenes read window.CONTENT and never see the raw stats.
+    const { stats } = window.__hyperframes?.getVariables?.() ?? {};
+    window.CONTENT = CCWrap.buildContent(stats ? JSON.parse(stats) : window.DEMO_STATS);
+    // The slots above fit a full profile. Here they follow this one: skipped scenes go, the others stretch.
+    for (const { id } of CCWrap.SCENES) {
+      const slot = document.getElementById(`scene-${id}`), planned = CONTENT.schedule.find((s) => s.id === id);
+      if (!planned) { slot.remove(); continue; }
+      slot.setAttribute("data-start", planned.start);
+      slot.setAttribute("data-duration", planned.seconds);
+    }
+  </script>
+</body>
+</html>

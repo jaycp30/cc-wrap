@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8" /></head>
+<body>
+<template>
+  <style>
+    #card-headline { top: 311px; width: 480px; }
+    .card-tile { position: absolute; width: 330px; color: var(--blue); }
+    .card-tile p { margin: 0; white-space: nowrap; }
+    .card-value { font: 400 92px/92px "Bowlby One"; letter-spacing: -0.02em; font-kerning: none; }
+    .card-label { font: 700 32px/40px "Courier Prime"; }
+    #card-name { top: 975px; color: var(--paper); white-space: nowrap; }
+    #card-line { top: 1042px; color: var(--paper); font-size: 32px; white-space: nowrap; }
+    #card-small { top: 1172px; width: 500px; font-size: 28px; line-height: 34px; }
+  </style>
+  <div id="root" data-composition-id="card" data-width="1080" data-height="1920">
+    <div class="paper"></div>
+    <canvas id="card-ink" class="ink" width="1080" height="1920" data-layout-allow-overflow></canvas>
+    <h1 id="card-headline" class="heading"></h1>
+    <div id="card-tiles"></div>
+    <h2 id="card-name" class="heading"></h2>
+    <p id="card-line" class="note"></p>
+    <p id="card-small" class="note"></p>
+  </div>
+  <script>
+    (() => {
+      const { headline, tiles, name, line, small, seconds, sway } = Ink.scene("card");
+      const { HOME, CORNER, draw, shade } = window.face;
+      const tl = gsap.timeline({ paused: true });
+      const STILL = 1; // nothing moves after this, so a pause gives a clean picture
+
+      const field = Ink.halftone(Ink.RED, 30, 0.4);
+      Ink.paint(tl, seconds, document.getElementById("card-ink"), (ctx, t) => {
+        const leave = 1 - Ink.easeOut(Ink.during(t, 0, 0.25));
+        ctx.globalCompositeOperation = "source-over";
+        if (t > 0.3) field(ctx, Ink.tide(1290, Ink.easeOut(Ink.during(t, 0.3, STILL - 0.3)), 0.95, sway(Math.min(t, STILL))));
+
+        ctx.globalCompositeOperation = "multiply";
+        const p = Ink.easeInOut(Ink.during(t, 0, 0.55));
+        const at = { x: Ink.mix(HOME.x, CORNER.x, p), y: Ink.mix(HOME.y, CORNER.y, p), r: Ink.mix(HOME.r, CORNER.r, p) };
+        draw(ctx, at);
+        shade(ctx, at, leave);
+        ctx.fillStyle = Ink.BLUE;
+        ctx.fillRect(0, Ink.H - 130 * leave, Ink.W, 140);
+        ctx.fillRect(-20 - 840 * (1 - Ink.easeOut(Ink.during(t, 0.45, 0.25))), 950, 820, 160);
+      });
+
+      tiles.forEach(({ value, label }, i) => {
+        const tile = Ink.add("card-tiles", "div", "card-tile", "", { left: `${122 + (i % 2) * 360}px`, top: `${600 + Math.floor(i / 2) * 170}px` });
+        tile.id = `card-tile-${i}`;
+        Ink.add(tile.id, "p", "card-value", value).style.fontSize = `${Ink.fitLine(value, 92, 310)}px`;
+        Ink.add(tile.id, "p", "card-label", label);
+        Ink.stamp(tl, tile, 0.4 + i * 0.07);
+      });
+
+      Ink.setText("card-headline", headline);
+      Ink.setText("card-name", name).style.fontSize = `${Ink.fitLine(name, 50, 640)}px`;
+      Ink.setText("card-line", line);
+      Ink.setText("card-small", small);
+      Ink.stamp(tl, "#card-headline", 0.3);
+      Ink.stamp(tl, "#card-name", 0.66);
+      Ink.stamp(tl, "#card-line", 0.74);
+      Ink.stamp(tl, "#card-small", 0.82);
+      window.__timelines["card"] = tl;
+    })();
+  </script>
+</template>
+</body>
+</html>

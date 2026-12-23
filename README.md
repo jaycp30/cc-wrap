@@ -2,7 +2,7 @@
 
 An unofficial year in review for Claude Code, made from the history already on your computer.
 
-It currently produces a still share card. The 60-second video is planned.
+It currently produces a still share card. The 60-second video plays with made-up stats from `video/`, but `npm start` does not make it yet.
 
 ## Run it
 

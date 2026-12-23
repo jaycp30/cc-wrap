@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8" /></head>
+<body>
+<template>
+  <style>
+    #personality-kicker { top: 292px; }
+    #personality-name { top: 350px; }
+    #personality-name span { display: block; width: 768px; white-space: nowrap; transform-origin: 0 50%; }
+    #personality-note { width: 650px; font-size: 34px; line-height: 42px; }
+  </style>
+  <div id="root" data-composition-id="personality" data-width="1080" data-height="1920">
+    <div class="paper"></div>
+    <canvas id="personality-ink" class="ink" width="1080" height="1920" data-layout-allow-overflow></canvas>
+    <p id="personality-kicker" class="note"></p>
+    <h1 id="personality-name" class="heading"></h1>
+    <p id="personality-note" class="note"></p>
+  </div>
+  <script>
+    (() => {
+      const { kicker, name, reason, seconds } = Ink.scene("personality");
+      const { HOME, draw, shade } = window.face;
+      const tl = gsap.timeline({ paused: true });
+      const rises = 1.05, smiles = 1.6;
+
+      // The cursor blinks as in scene 1. Later it blinks once more, and by then it is an eye.
+      const blinks = [[0.25, 0.5], [0.75, 1], [4.3, 4.48]];
+      Ink.paint(tl, seconds, document.getElementById("personality-ink"), (ctx, t) => {
+        ctx.globalCompositeOperation = "multiply";
+        // The face nods a little, and is back in place when the share card takes it over.
+        const nod = 12 * Math.sin((t - smiles) * 2.6) * Ink.during(t, smiles, 0.8) * (1 - Ink.during(t, seconds - 0.9, 0.8));
+        const marks = { ...HOME, y: HOME.y + nod };
+        const at = { ...marks, y: marks.y + 1120 * (1 - Ink.pop(Ink.during(t, rises, 0.55))) };
+        draw(ctx, at, { marks, eye: !blinks.some(([off, on]) => t >= off && t < on), smile: Ink.easeInOut(Ink.during(t, smiles, 0.35)) });
+        shade(ctx, at, Ink.easeOut(Ink.during(t, smiles, 0.6)));
+        ctx.fillStyle = Ink.BLUE;
+        ctx.fillRect(0, Ink.H - 130 * Ink.easeOut(Ink.during(t, rises, 0.35)), Ink.W, 140);
+      });
+
+      Ink.setText("personality-kicker", kicker);
+      Ink.setText("personality-note", reason);
+      const title = document.getElementById("personality-name");
+      const words = name.split(" "), size = Ink.fitWords(name, 122, 690);
+      title.style.fontSize = `${size}px`;
+      document.getElementById("personality-note").style.top = `${378 + words.length * size}px`;
+      Ink.stamp(tl, "#personality-kicker", 1.5);
+      words.forEach((word, i) => Ink.stamp(tl, Ink.add("personality-name", "span", "", word), 1.65 + i * 0.2));
+      Ink.stamp(tl, "#personality-note", 1.65 + words.length * 0.2 + 0.05);
+      Ink.wipe(tl, ["#personality-kicker", "#personality-name", "#personality-note"], seconds - 0.12);
+      window.__timelines["personality"] = tl;
+    })();
+  </script>
+</template>
+</body>
+</html>

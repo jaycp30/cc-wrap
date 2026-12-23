@@ -1,0 +1,21 @@
+{
+  "name": "cc-wrap-video",
+  "private": true,
+  "description": "The cc-wrap video template. Kept apart from the stats app so its image stays small.",
+  "type": "module",
+  "scripts": {
+    "prepare-assets": "node scripts/prepare.mjs",
+    "check": "npm run prepare-assets && hyperframes check . --strict",
+    "preview": "npm run prepare-assets && hyperframes preview",
+    "draft": "npm run prepare-assets && hyperframes render . --quality draft --output ../output/draft.mp4"
+  },
+  "devDependencies": {
+    "@expo-google-fonts/bowlby-one": "0.4.1",
+    "@expo-google-fonts/courier-prime": "0.4.1",
+    "esbuild": "0.28.2",
+    "fontkit": "2.0.4",
+    "gsap": "3.15.1",
+    "hyperframes": "0.10.63",
+    "three": "0.188.0"
+  }
+}

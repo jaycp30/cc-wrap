@@ -6,3 +6,8 @@ output/
 # Alias files hold real client names. They belong in ~/.config/cc-wrap, never here.
 aliases*.json
 stats*.json
+# Rebuilt by `npm run prepare-assets` in video/
+video/vendor/
+video/generated/
+video/.hyperframes/
+video/renders/
