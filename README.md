@@ -21,32 +21,40 @@ cd cc-wrap
 ./run.sh
 ```
 
-It lists the repositories it found in your Claude Code history and asks before sharing them. Then it writes
-`stats.json`, `card.png` and `video.mp4` to `output/`. The first run also builds the app, which takes a few
-minutes and about 1.2 GB of disk space. After that the video takes a few minutes. For the stats and card only, use `./run.sh --no-video`.
+It asks two questions: which repositories from your Claude Code history it may read, and whether Claude may write the
+captions. Then it writes `stats.json`, `card.png` and `video.mp4` to `output/`, and opens a page on your computer that
+shows them. The first run also builds the app, which takes a few minutes and about 1.8 GB of disk space. After that the
+video takes a few minutes. For the stats and card only, use `./run.sh --no-video`. `./run.sh --help` lists every option.
+
+You don't have to log in to anything. Commits are counted from the repositories on your computer, not from GitHub. The
+captions come from the `claude` command you already use. The script runs it outside the container, so your Claude login
+never goes in.
 
 The app can't send your data anywhere, because its container has no network. It can only read what the script shares:
 
 - your Claude Code history (`~/.claude/projects` and `stats-cache.json`)
 - the `.git` folder of each repository you agree to. That holds everything you committed, staged or stashed, but not
-  your other changes, or ignored files such as `.env`.
+  your other changes, or ignored files such as `.env`. It also holds that repository's git settings, and some people have
+  a token saved there.
 - your git settings, to know which commits are yours
 - your alias file, if you made one (see "Hide client names")
-- from Codex and opencode, only model names, times and token counts, in a copy without your messages or logins
-- the sessions folder of Kiro. `--claude-only` leaves out all three tools.
+- from Codex, opencode and Kiro, only model names, times and token counts, in a copy without your messages or logins.
+  `--claude-only` leaves out all three.
 
-All of it is read-only. The only folder it can write to is `output/`.
+All of it is read-only. The app can only write to `output/`, and to a temporary folder for the caption request.
+
+The page runs in a second container that gets the finished card and video and nothing else. Only your computer can open it.
 
 If you leave out a repository, its commits aren't counted, and its subfolders may count as separate projects. Its
 submodules and linked worktrees are left out with it.
 
-The first time, macOS may ask whether OrbStack or Docker can open a folder such as Documents. Choose Allow. Until you
+The first time, macOS may ask whether OrbStack or Docker can open a folder such as Documents or Downloads. Choose Allow. Until you
 answer, the app waits at "Reading transcripts" and looks stuck. You can change your answer later in System Settings,
 under Privacy & Security, Files and Folders.
 
 ## Run it with Node
 
-This is faster, and it's the only way to get captions written by Claude. You need Node 22.18 or newer, and FFmpeg for
+This is faster, and it can also count Amazon Bedrock calls. You need Node 22.18 or newer, and FFmpeg for
 the video (`brew install ffmpeg` on a Mac).
 
 ```bash
@@ -72,9 +80,12 @@ npm start -- video --stats output/stats.json
 The music is written in code (`video/shared/score.js`), so it has no licence to worry about and its beat always lands on
 the scene changes. The story also works on mute.
 
+To see the results on a page, run `npm start -- show`.
+
 ## Captions written by Claude
 
-The video has built-in captions. To let Claude write its own version of ten of them:
+The video has built-in captions, and Claude can write its own version of ten of them. `./run.sh` asks if you want that.
+With Node, you turn it on:
 
 ```bash
 npm start -- --ai-captions --tone dry
@@ -83,8 +94,8 @@ npm start -- --ai-captions --tone dry
 The tone can be `warm`, `dry` or `hype`. This uses the `claude` command and your own login, so it counts towards your
 plan. Every line is checked before it is used, and a line that fails is replaced by the built-in one.
 
-The captions are saved in `output/captions.json`. You can edit them and make the video again. They only work with the
-stats they were written for, because the lines contain numbers:
+The captions are saved in `output/captions.json`, so you can make the video again without asking Claude. They only work
+with the stats they were written for, because the lines contain numbers:
 
 ```bash
 npm start -- video --stats output/stats.json --captions output/captions.json
@@ -119,7 +130,7 @@ Keep this file out of any repository, because it holds the real names.
 
 ## What leaves your computer
 
-Nothing by default. With `--ai-captions`, Claude receives your totals, names the video may show, such as models and tools,
+Nothing, unless you let Claude write the captions. Then Claude receives your totals, names the video may show, such as models and tools,
 and the built-in captions. It never sees transcripts, code, folder names or hidden names.
 
 `stats.json` holds only numbers, dates, names of public models, tools, skills,
@@ -141,6 +152,7 @@ in its settings.
 
 ## Licence
 
-MIT. The bundled fonts are under the SIL Open Font License, and resvg-js is under MPL-2.0.
+MIT. The bundled fonts are under the SIL Open Font License, and resvg-js is under MPL-2.0. The Docker image contains more
+of other people's software, which [THIRD-PARTY.md](THIRD-PARTY.md) lists with their licences.
 
 Not affiliated with or endorsed by Anthropic.

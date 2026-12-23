@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { findLeaks, type Term } from "./aliases.ts";
+import { assertNoLeaks, findLeaks, type Term } from "./aliases.ts";
 
 /** A line that may be rewritten, as video/shared/content.js describes it. */
 export interface Slot {
@@ -90,7 +90,14 @@ Rules:
 
 export const userPrompt = (slots: Slot[], facts: Facts) => JSON.stringify({ facts, scenes: slots }, null, 2);
 
-const schema = (slots: Slot[]) => ({
+/** The prompt, or an error if it says a protected name. Only its values are checked, because its own field names, such as "line", can be somebody's client too. */
+export function safePrompt(slots: Slot[], facts: Facts, terms: Term[]): string {
+  const said = [...Object.values(facts), ...slots.flatMap((s) => [s.headline, s.line])].join("\n");
+  assertNoLeaks("the caption request", said, terms);
+  return userPrompt(slots, facts);
+}
+
+export const replySchema = (slots: Slot[]) => JSON.stringify({
   type: "object",
   properties: Object.fromEntries(slots.map((s) => [s.scene, { type: "string" }])),
   required: slots.map((s) => s.scene),
@@ -98,20 +105,34 @@ const schema = (slots: Slot[]) => ({
 });
 
 /**
- * Asks through the user's own Claude Code, which they already have and are signed in to, so no API key
- * is needed. The call gets no tools, settings, skills or MCP servers. It is not saved as a session
- * either, or it would count in next year's stats.
+ * The call gets no tools, settings, skills or MCP servers. It is not saved as a session either, or it
+ * would count in next year's stats. run.sh makes the same call, and a test compares the two.
  */
+export const claudeArgs = (system: string, schema: string) => [
+  "-p", "--model", "opus", "--effort", "medium", "--output-format", "json", "--json-schema", schema,
+  "--system-prompt", system, "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
+];
+
+/** Takes the lines out of what the claude command printed. */
+export function readReply(output: string): Record<string, unknown> {
+  let reply: any;
+  try {
+    reply = JSON.parse(output);
+  } catch {
+    throw new Error("Claude gave no answer that can be read");
+  }
+  if (reply?.is_error) throw new Error(String(reply.result ?? "Claude returned an error").split("\n")[0]);
+  if (!reply?.structured_output || typeof reply.structured_output !== "object") throw new Error("Claude did not return any lines");
+  return reply.structured_output;
+}
+
+/** Asks through the user's own Claude Code, which they already have and are signed in to, so no API key is needed. */
 export function askClaude(system: string, user: string, slots: Slot[], command = "claude"): Promise<Record<string, unknown>> {
-  const args = [
-    "-p", "--model", "opus", "--effort", "medium", "--output-format", "json", "--json-schema", JSON.stringify(schema(slots)),
-    "--system-prompt", system, "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
-  ];
   // An empty folder, so no project instructions are picked up.
   const cwd = mkdtempSync(join(tmpdir(), "cc-wrap-"));
   return new Promise<Record<string, unknown>>((done, fail) => {
     // Not spawn's own "timeout": when the command is missing, that timer keeps the app open until it ends.
-    const child = spawn(command, args, { cwd, stdio: ["pipe", "pipe", "pipe"], signal: AbortSignal.timeout(180_000) });
+    const child = spawn(command, claudeArgs(system, replySchema(slots)), { cwd, stdio: ["pipe", "pipe", "pipe"], signal: AbortSignal.timeout(180_000) });
     let output = "", errors = "";
     child.stdout.on("data", (chunk) => { output += chunk; });
     child.stderr.on("data", (chunk) => { errors += chunk; });
@@ -122,15 +143,12 @@ export function askClaude(system: string, user: string, slots: Slot[], command =
     // If claude stops before reading the prompt, "close" below reports it.
     child.stdin.on("error", () => {});
     child.on("close", (code) => {
-      let reply: any;
+      if (output.trim() === "") return fail(new Error(`claude stopped with code ${code}. ${errors.trim().split("\n").at(-1)}`.trim()));
       try {
-        reply = JSON.parse(output);
-      } catch {
-        return fail(new Error(`claude stopped with code ${code}. ${errors.trim().split("\n").at(-1)}`.trim()));
+        done(readReply(output));
+      } catch (error) {
+        fail(error);
       }
-      if (reply.is_error) fail(new Error(String(reply.result ?? "Claude returned an error").split("\n")[0]));
-      else if (!reply.structured_output || typeof reply.structured_output !== "object") fail(new Error("Claude did not return any lines"));
-      else done(reply.structured_output);
     });
     child.stdin.end(user);
   }).finally(() => rmSync(cwd, { recursive: true, force: true }));

@@ -1,6 +1,6 @@
 # Prompt 2: write the personal captions
 
-Used only when someone runs cc-wrap with `--ai-captions`. The prompt itself lives in `src/captions.ts`, next to the
+Used only when someone says yes in `run.sh`, or runs cc-wrap with `--ai-captions`. The prompt itself lives in `src/captions.ts`, next to the
 checks that go with it, so there is one copy to maintain. This page records the decisions behind it.
 
 - **Who is asked:** Claude, through the user's own Claude Code login (`claude -p`). Everyone who has a year to review

@@ -5,6 +5,7 @@
 !tsconfig.json
 !src
 !LICENSE
+!THIRD-PARTY.md
 !fixtures/demo.json
 !video/package.json
 !video/package-lock.json

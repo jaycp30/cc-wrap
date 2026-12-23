@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { askClaude, checkLines, fingerprint, finishLine, finishLines, systemPrompt, type Slot } from "../src/captions.ts";
+import { askClaude, readReply, checkLines, fingerprint, finishLine, finishLines, safePrompt, systemPrompt, type Slot } from "../src/captions.ts";
 
 const slot: Slot = { scene: "shipped", headline: "Shipped together", line: "Plus 31 pull requests.", most: 40, words: 8 };
 const facts = { commits: "212 commits", top_model: "Opus 5.6" };
@@ -67,6 +67,20 @@ test("Claude is asked without tools or a saved session, and sees the prompt", as
       console.log(JSON.stringify({ structured_output: { shipped: input, tools: after("--tools"), unsaved: args.includes("--no-session-persistence"), required: JSON.parse(after("--json-schema")).required } }));
     });`);
   assert.deepEqual(await askClaude(systemPrompt("dry"), "the facts", [slot], command), { shipped: "the facts", tools: "", unsaved: true, required: ["shipped"] });
+});
+
+test("a protected name stops the prompt, but not when only a field name matches it", () => {
+  const plain = { ...slot, headline: "212 commits", line: "All of them." };
+  const word = [{ text: "Line", caseSensitive: false }];
+  assert.ok(safePrompt([plain], { commits: "212 commits" }, word).includes('"line"'));
+  for (const said of [{ ...plain, headline: "Line" }, { ...plain, line: "Thanks, Line" }]) assert.throws(() => safePrompt([said], {}, word), /protected name/);
+  assert.throws(() => safePrompt([plain], { top_skill: "Line" }, word), /protected name/);
+});
+
+test("an answer that was saved to a file is read the same way", () => {
+  assert.deepEqual(readReply('{"structured_output":{"shipped":"x"}}'), { shipped: "x" });
+  assert.throws(() => readReply('{"is_error":true,"result":"Not signed in\\nmore"}'), /^Error: Not signed in$/);
+  for (const broken of ["", "Killed", "null", "{}"]) assert.throws(() => readReply(broken));
 });
 
 test("every way the call can fail gives a short reason", async () => {

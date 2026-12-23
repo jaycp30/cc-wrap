@@ -28,6 +28,9 @@ Tick an item only after explaining it out loud without looking at the code.
 - [ ] Why folders keep their full Mac path inside the container
 - [ ] Why `--read-only` broke the video, and why a private copy per render also fixed two runs at once (`src/video.ts`)
 - [ ] Why `run.sh` treats "no answer" as no
+- [ ] Why Claude is asked outside the container, and what would have to go in if it were asked inside
+- [ ] Why the results page is a second container instead of a port on the first one
+- [ ] Why FFmpeg comes from Debian, and what sharing a GPL program asks of you (`THIRD-PARTY.md`)
 
 ## The video
 
