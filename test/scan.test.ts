@@ -127,3 +127,12 @@ test("sub-agents count once they have started, even if they were cut short", asy
   ]));
   assert.deepEqual((await scanFile(file)).subagents.map((s) => s.name), ["Explore", "general-purpose", "Plan", "fork"]);
 });
+
+test("a line with a date that does not exist is skipped, not the whole history", async () => {
+  const path = join(mkdtempSync(join(tmpdir(), "cr-")), "dates.jsonl");
+  const row = (id: string, timestamp: string) => JSON.stringify({ type: "assistant", timestamp, requestId: id, message: { id, model: "claude-opus-5-6", usage: { output_tokens: 5 } } });
+  writeFileSync(path, [row("a", "2026-05-04T10:00:00Z"), row("b", "not a date"), row("c", "2026-13-45T10:00:00Z")].join("\n"));
+  const { replies, badLines } = await scanFile(path);
+  assert.equal(replies.length, 1);
+  assert.equal(badLines, 2);
+});

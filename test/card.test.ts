@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { compact, renderCardSvg, svgToPng, topGuests } from "../src/card.ts";
 import type { Stats } from "../src/types.ts";
@@ -66,4 +69,18 @@ test("text is escaped, never treated as markup", () => {
 
 test("big numbers are shortened without odd rounding", () => {
   assert.deepEqual([9_999, 10_000, 64_906_315, 999_960, 100_000_000, 1_000_000_000].map(compact), ["9,999", "10K", "64.9M", "1M", "100M", "1B"]);
+});
+
+test("a card from a changed stats file can't show a name the app doesn't know", () => {
+  const folder = mkdtempSync(join(tmpdir(), "cr-")), root = join(import.meta.dirname, "..");
+  const demo = readFileSync(join(root, "fixtures", "demo.json"), "utf8");
+  const card = (text: string) => {
+    writeFileSync(join(folder, "stats.json"), text);
+    return spawnSync(process.execPath, ["src/cli.ts", "card", "--stats", join(folder, "stats.json"), "--out", join(folder, "out"), "--aliases", join(folder, "none")], { cwd: root, encoding: "utf8" });
+  };
+  const changed = card(demo.replaceAll("Opus 4.8", "Acmebank"));
+  assert.equal(changed.status, 1);
+  assert.match(changed.stderr, /unexpected text/);
+  assert.ok(!existsSync(join(folder, "out", "card.png")));
+  assert.equal(card(demo).status, 0);
 });

@@ -16,12 +16,13 @@ set -euo pipefail
 export LC_ALL=C
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
-if [ -f "$HERE/Dockerfile" ] && [ -d "$HERE/video" ] && [ -z "${CC_WRAP_IMAGE:-}" ]; then
+if [ -f "$HERE/Dockerfile" ] && [ -f "$HERE/src/cli.ts" ] && [ -z "${CC_WRAP_IMAGE:-}" ]; then
   IMAGE=cc-wrap
   BUILD=yes
   OUT="$HERE/output"
 else
-  IMAGE="${CC_WRAP_IMAGE:-public.ecr.aws/h1s5q4n8/cc-wrap:latest}"
+  # The exact image this script was released with, so nobody can swap it later.
+  IMAGE="${CC_WRAP_IMAGE:-public.ecr.aws/h1s5q4n8/cc-wrap@sha256:2ea4087e3e111c49413a774fc50cc3087d83f703150401db12d3a54fde1f41c5}"
   BUILD=no
   OUT="$(pwd -P)/cc-wrap-output"
 fi
@@ -66,6 +67,7 @@ done
 command -v docker >/dev/null || stop "Docker is missing. Install OrbStack or Docker Desktop, open it, and try again."
 docker info >/dev/null 2>&1 || stop "Docker isn't running. Open OrbStack or Docker Desktop, whichever you use, and try again."
 [ -d "$CLAUDE_DIR/projects" ] || stop "No Claude Code history was found in $CLAUDE_DIR."
+[ ! -L "$OUT" ] || stop "$OUT is a link to another folder. Remove it, or run this script somewhere else."
 
 work="$(mktemp -d)"
 viewer=""
@@ -78,6 +80,9 @@ clean_up() {
 }
 trap clean_up EXIT
 trap 'exit 130' INT TERM
+
+# The container may leave a link where a file should be, and a link can point at any file on this Mac.
+real_file() { [ -f "$1" ] && [ ! -L "$1" ]; }
 
 mounts=()
 # Docker reads mounts as CSV.
@@ -184,6 +189,7 @@ find_repos() {
   find "$work/found" -type f -exec cat {} + \
     | sed -e 's/^"cwd":"//' -e 's/"$//' -e 's|/\.claude/worktrees/.*$||' \
     | grep '^/' \
+    | grep -v '[[:cntrl:]]' \
     | sort -u \
     | grep -vE '^(/private)?/(tmp|var/folders)/' \
     | while IFS= read -r dir; do
@@ -191,10 +197,13 @@ find_repos() {
         [ "$dir" = / ] && continue
         owner="$dir"
         if [ -f "$dir/.git" ]; then
-          target="$(sed -n 's/^gitdir:[[:space:]]*//p' "$dir/.git")"
+          target="$(sed -n '1s/^gitdir:[[:space:]]*//p' "$dir/.git")"
           case "$target" in /*) ;; *) target="$(cd "$dir" && cd "$target" 2>/dev/null && pwd || true)" ;; esac
           case "$target" in */.git/*) owner="${target%%/.git/*}" ;; esac
         fi
+        # A tab would add a folder that the list below doesn't show.
+        [[ "$owner" == *[[:cntrl:]]* ]] && continue
+        if [ -L "$dir/.git" ] || [ -L "$owner/.git" ]; then echo "$dir" >> "$work/linked"; continue; fi
         printf '%s\t%s\n' "$owner" "$dir"
       done \
     | sort -u
@@ -215,7 +224,11 @@ if [ ${#repos[@]} -gt 0 ]; then
   echo "That includes their submodules and linked worktrees, every version of a file you committed, and their git"
   echo "settings. If you ever saved a password or token in those settings or in a commit, the app can see it too."
 fi
-echo "Everything is read-only, and the app has no internet access, so it can't send anything anywhere."
+if [ -f "$work/linked" ]; then
+  echo "These are left out, because their .git is a link to another folder:"
+  sort -u "$work/linked" | sed "s|^$HOME/|  ~/|"
+fi
+echo "Everything is read-only, and the part of the app that reads it has no internet access."
 if [ ${#repos[@]} -gt 0 ]; then
   question='Press Enter to share all of them, or type the numbers to leave out, such as 2 5: '
 else
@@ -288,25 +301,41 @@ app() {
     "$IMAGE" "$@" --out "$OUT"
 }
 
+# Claude gets its instructions from a container that never saw anything private, so your history can't change them.
+prepare_request() {
+  local shape='^\{"type":"object","properties":\{("[a-z-]+":\{"type":"string"\},?)+\},"required":\[("[a-z-]+",?)+\],"additionalProperties":false\}$'
+  real_file "$work/captions/prompt.json" && real_file "$work/captions/schema.json" || return 1
+  [ "$(wc -c < "$work/captions/prompt.json")" -le 20000 ] && [ "$(wc -c < "$work/captions/schema.json")" -le 2000 ] || return 1
+  # Claude Code opens files that a request names with an @, even without tools.
+  ! grep -q '@' "$work/captions/prompt.json" || return 1
+  schema="$(cat "$work/captions/schema.json")"
+  [[ "$schema" =~ $shape ]] || return 1
+  instructions="$(docker run "${locked[@]}" --network none "$IMAGE" caption-instructions --tone "$tone")" || return 1
+}
+
 # Same flags as src/captions.ts. macOS has no timeout command, so perl sets an alarm.
 ask_claude() {
   cd "$work/empty"
   exec perl -e 'alarm shift; exec @ARGV' 180 claude -p --model opus --effort medium --output-format json \
-    --json-schema "$(cat "$work/captions/schema.json")" --system-prompt "$(cat "$work/captions/system.txt")" \
+    --json-schema "$schema" --system-prompt "$instructions" \
     --tools "" --setting-sources "" --strict-mcp-config --disable-slash-commands --no-session-persistence \
-    < "$work/captions/prompt.json" > "$work/captions/reply.json"
+    < "$work/captions/prompt.json" > "$work/reply/reply.json"
 }
 
-mkdir "$work/captions" "$work/empty" "$work/pictures" "$work/requests" "$work/results"
+mkdir "$work/captions" "$work/reply" "$work/empty" "$work/pictures" "$work/requests" "$work/results"
 request=()
-[ "$captions" = no ] || request=(--caption-request /captions --tone "$tone")
+[ "$captions" = no ] || request=(--caption-request /captions)
 app "${mounts[@]}" --mount "type=bind,$(quote "src=$work/captions"),dst=/captions" \
   -- --no-video ${mix[@]+"${mix[@]}"} ${request[@]+"${request[@]}"} ${options[@]+"${options[@]}"}
 
-if [ "$video" = yes ] && [ -f "$work/captions/prompt.json" ]; then
-  echo "Asking Claude for captions..."
-  ask_claude &
-  asking=$!
+if [ "$video" = yes ] && [ -e "$work/captions/prompt.json" ]; then
+  if prepare_request; then
+    echo "Asking Claude for captions..."
+    ask_claude &
+    asking=$!
+  else
+    echo "The request for Claude was not usable, so the video gets its built-in captions." >&2
+  fi
 fi
 
 older=yes
@@ -317,15 +346,15 @@ make_video() {
     wait "$asking" || true
     asking=""
   fi
-  [ ! -f "$work/captions/prompt.json" ] || reply=(--caption-reply /captions/reply.json)
+  [ ! -f "$work/reply/reply.json" ] || reply=(--caption-reply /captions/reply.json)
   # Only the video from an earlier run is kept, not every mix tried in this one.
-  if [ "$older" = yes ] && [ -f "$OUT/video.mp4" ]; then mv -f "$OUT/video.mp4" "$OUT/video.previous.mp4"; fi
+  if [ "$older" = yes ] && [ -f "$OUT/video.mp4" ]; then mv -fh "$OUT/video.mp4" "$OUT/video.previous.mp4"; fi
   older=no
   [ ! -f "$HOME/.config/cc-wrap/aliases.json" ] || names=(--mount "type=bind,$(quote "src=$HOME/.config/cc-wrap/aliases.json"),$(quote "dst=$HOME/.config/cc-wrap/aliases.json"),readonly")
   failed=no
-  app ${names[@]+"${names[@]}"} --mount "type=bind,$(quote "src=$work/captions"),dst=/captions,readonly" \
+  app ${names[@]+"${names[@]}"} --mount "type=bind,$(quote "src=$work/reply"),dst=/captions,readonly" \
     --mount "type=bind,$(quote "src=$work/pictures"),dst=/pictures" \
-    -- video --stats "$OUT/stats.json" --pictures /pictures "$@" ${reply[@]+"${reply[@]}"} && return
+    -- video --stats "$OUT/stats.json" --pictures /pictures "$@" ${reply[@]+"${reply[@]}"} && real_file "$OUT/video.mp4" && return
   echo "The video could not be made, but your card is ready." >&2
   failed=yes
   return 1
@@ -346,6 +375,7 @@ report() {
 }
 
 # A second container, because the page needs a network. It only gets the finished files.
+real_file "$OUT/card.png" || stop "The app didn't make a card."
 cp "$OUT/card.png" "$work/results/card.png"
 shown=(--mount "type=bind,$(quote "src=$work/results"),dst=/results,readonly")
 picker=()

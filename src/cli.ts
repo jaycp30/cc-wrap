@@ -61,6 +61,7 @@ async function writeCaptionRequest(stats: Stats, folder: string, book: AliasBook
     return;
   }
   writeFileSync(join(folder, "prompt.json"), prompt);
+  // Only read by run.sh 0.3.0 and older, which download the latest image.
   writeFileSync(join(folder, "system.txt"), systemPrompt(tone));
   writeFileSync(join(folder, "schema.json"), replySchema(slots));
 }
@@ -141,7 +142,7 @@ async function main(): Promise<void> {
       "ai-captions": { type: "boolean", default: false },
       tone: { type: "string", default: "warm" },
       captions: { type: "string" },
-      // For run.sh, so not in --help.
+      // For run.sh, like the command caption-instructions, so not in --help.
       "caption-request": { type: "string" },
       "caption-reply": { type: "string" },
       pictures: { type: "string" },
@@ -163,6 +164,7 @@ async function main(): Promise<void> {
   const config = loadAliasConfig(resolve(values.aliases));
   const book = new AliasBook(config);
   if (!Object.hasOwn(TONES, values.tone)) throw new Error(`"${values.tone}" is not a tone. Choose ${Object.keys(TONES).join(", ")}.`);
+  if (positionals[0] === "caption-instructions") return console.log(systemPrompt(values.tone as Tone));
   if (values.captions && values["ai-captions"]) throw new Error("Use --captions or --ai-captions, not both.");
   if (values.captions && positionals[0] !== "video") throw new Error('--captions only works with "video", because the lines belong to saved stats.');
   if (values["ai-captions"] && (values["no-video"] || positionals[0] === "card")) throw new Error("--ai-captions needs the video, because that is where captions appear.");
@@ -172,6 +174,7 @@ async function main(): Promise<void> {
     if (!values.stats) throw new Error("Add --stats <file> to say which stats to draw.");
     const stats = readStats(values.stats);
     if (positionals[0] === "video") return writeVideo(stats, out, book, choice, mixChoice);
+    assertStatsSafe({ ...stats, projects: [] }, book);
     writeCard(stats, out, book);
     return console.log(`Card saved to ${join(out, "card.png")}`);
   }

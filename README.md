@@ -10,7 +10,7 @@ You need a Mac with Apple silicon and either [OrbStack](https://orbstack.dev) or
 [Docker Desktop](https://www.docker.com/products/docker-desktop/), open and running.
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/jaycp30/cc-wrap/main/run.sh
+curl -fsSLO https://raw.githubusercontent.com/jaycp30/cc-wrap/v0.3.1/run.sh
 ```
 
 ```bash
@@ -27,7 +27,8 @@ The first run downloads about 480 MB, which takes 1.8 GB of disk space. If you o
 `bash run.sh --no-video`. `bash run.sh --help` lists the other options.
 
 The image is public on Amazon ECR: [gallery.ecr.aws/h1s5q4n8/cc-wrap](https://gallery.ecr.aws/h1s5q4n8/cc-wrap). `run.sh`
-downloads it for you, so you don't need to pull it or have an AWS account.
+downloads the exact image it was released with, so you don't need to pull it or have an AWS account. For a newer version,
+download `run.sh` again.
 
 ### Designs and music
 
@@ -73,7 +74,7 @@ type that repository's number to leave it out.
 You don't log in to anything. The app counts commits from the repositories on your computer, and the captions come from
 your own `claude` command, which runs outside the container. Your Claude login never goes in.
 
-The container has no network, so it can't send your data anywhere. It gets read-only access to:
+The container that reads your data has no network. It gets read-only access to:
 
 - your Claude Code history (`~/.claude/projects` and `stats-cache.json`)
 - the `.git` folder of each repository you agree to, which holds everything you committed, staged or stashed. Your other
@@ -86,12 +87,13 @@ The container has no network, so it can't send your data anywhere. It gets read-
 
 It can write to the results folder and to a temporary folder for the caption request.
 
-The page runs in a second container that gets only the card and the video. It can't start anything itself. It writes down
-the names of the design and song you picked, `run.sh` checks them, and the video is made in the container without a network.
-Nobody can open the page from another computer, and other websites can't press its buttons.
+The page runs in a second container. That one has a network, because your browser has to reach it, but it gets only the
+card and the video, never your history. It can't start anything itself. It writes down the names of the design and song you
+picked, `run.sh` checks them, and the video is made in the container without a network. Nobody can open the page from
+another computer, and other websites can't press its buttons.
 
 If you leave out a repository, its commits aren't counted, and its subfolders may count as separate projects. Its
-submodules and linked worktrees are left out too.
+submodules and linked worktrees are left out too. A repository whose `.git` is a link to another folder is always left out.
 
 ## Run it with Node
 

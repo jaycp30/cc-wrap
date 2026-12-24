@@ -37,6 +37,10 @@ export async function scanFile(path: string): Promise<FileScan> {
     }
     const ts = row?.timestamp;
     if (typeof ts !== "string") continue;
+    if (Number.isNaN(Date.parse(ts))) {
+      badLines++;
+      continue;
+    }
 
     if (row.type === "pr-link" && typeof row.prUrl === "string") {
       prs.push({ url: row.prUrl, ts });

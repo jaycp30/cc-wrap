@@ -6,9 +6,10 @@ import type { FileScan } from "./types.ts";
 
 const run = promisify(execFile);
 
+// A repository's own settings can name programs for git to run, to fetch a missing commit or to check a signature.
 async function git(repo: string, ...args: string[]): Promise<string> {
   const { stdout } = await run("git", ["-C", repo, ...args], {
-    timeout: 30_000, maxBuffer: 256 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+    timeout: 30_000, maxBuffer: 256 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_ALLOW_PROTOCOL: "none" },
   });
   return stdout;
 }
@@ -42,7 +43,7 @@ export async function countCommits(repos: string[], extraEmails: string[], inRan
       try {
         const email = await git(repo, "config", "user.email").catch(() => "");
         const emails = new Set([email, ...extraEmails].map((e) => e.trim().toLowerCase()).filter(Boolean));
-        const log = await git(repo, "log", "--all", "--no-merges", "--format=%at%x1f%ae%x1f%(trailers:key=Co-Authored-By,valueonly,separator=%x2C)");
+        const log = await git(repo, "log", "--all", "--no-merges", "--no-show-signature", "--format=%at%x1f%ae%x1f%(trailers:key=Co-Authored-By,valueonly,separator=%x2C)");
         for (const line of log.split("\n")) {
           const [time, author, coAuthors] = line.split("\x1f");
           const instant = Number(time) * 1000;

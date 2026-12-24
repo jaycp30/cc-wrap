@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
-import { claudeArgs } from "../src/captions.ts";
+import { claudeArgs, replySchema } from "../src/captions.ts";
 import { localClock } from "../src/clock.ts";
 import { readCodex, readKiro, readOpencode } from "../src/sources/local-tools.ts";
 
@@ -20,6 +20,7 @@ const write = (path: string, text = "") => {
   mkdirSync(dirname(join(home, path)), { recursive: true });
   writeFileSync(join(home, path), text, { mode: 0o755 });
 };
+const SCHEMA = replySchema(["tokens", "biggest-day"].map((scene) => ({ scene, headline: "", line: "", most: 1, words: 1 })));
 const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=a", "-c", "user.email=a@example.com", ...args], { cwd: home, stdio: "ignore" });
 
 const database = (path: string, sql: string) => {
@@ -29,7 +30,8 @@ const database = (path: string, sql: string) => {
   db.close();
 };
 
-// Saves each "docker run" to docker-args-N. The files no-request and no-video make it act out a failure.
+// Saves each "docker run" to docker-args-N. The files no-request and no-video make it act out a failure, and
+// the files in the folder "evil" replace what the container leaves behind.
 // While the page is open, it leaves each line of the file picks as if someone had pressed the button.
 write("bin/docker", `#!/bin/bash
 case "$1" in
@@ -55,6 +57,7 @@ n=1; while [ -e "$HOME/docker-args-$n" ]; do n=$((n + 1)); done
 printf "%s\\n" "$@" > "$HOME/docker-args-$n"
 
 [ "$2" != -d ] || echo the-page
+case " $* " in *" caption-instructions "*) echo "the instructions"; exit 0;; esac
 asked=no; video=no; captions=; out=; before=
 for a in "$@"; do
   # The folder or file on the Mac that a --mount option shares.
@@ -72,11 +75,18 @@ for a in "$@"; do
   before="$a"
 done
 if [ "$asked" = yes ] && [ ! -e "$HOME/no-request" ]; then
-  for x in prompt.json system.txt schema.json; do printf 'the "%s"' "$x" > "$captions/$x"; done
+  printf 'the "prompt.json"' > "$captions/prompt.json"
+  printf '%s' '${SCHEMA}' > "$captions/schema.json"
+  [ ! -d "$HOME/evil/captions" ] || cp -Rf "$HOME/evil/captions/" "$captions"
 fi
-if [ "$video" = no ]; then [ ! -d "$out" ] || echo card > "$out/card.png"; exit 0; fi
+if [ "$video" = no ]; then
+  [ ! -d "$out" ] || { rm -f "$out/card.png"; echo card > "$out/card.png"; }
+  [ ! -d "$HOME/evil/card" ] || { rm "$out/card.png"; cp -R "$HOME/evil/card/" "$out"; }
+  exit 0
+fi
 [ ! -e "$HOME/no-video" ] || exit 1
 echo "$*" > "$out/video.mp4"
+[ ! -d "$HOME/evil/video" ] || { rm "$out/video.mp4"; cp -R "$HOME/evil/video/" "$out"; }
 `);
 write("bin/open", '#!/bin/bash\necho "$1" > "$HOME/opened"\n');
 write("bin/curl", "#!/bin/bash\n");
@@ -106,6 +116,7 @@ write(".claude/projects/p/two.jsonl", `\0\n${JSON.stringify({ cwd: join(home, "æ
 // A copy, so tests never touch the real output folder.
 write("repo/Dockerfile");
 write("repo/video/.keep");
+write("repo/src/cli.ts");
 copyFileSync(join(ROOT, "run.sh"), join(home, "repo/run.sh"));
 
 const claudeWasAsked = () => existsSync(join(home, "claude-args"));
@@ -189,7 +200,7 @@ test("without a request, Claude is not asked and the video is still made", { ski
   rmSync(join(home, "no-request"));
   assert.equal(status, 0);
   assert.equal(claudeWasAsked(), false);
-  assert.ok(calls[2].includes("video") && !calls[2].includes("--caption-reply"));
+  assert.ok(calls.at(-1)!.includes("video") && !calls.at(-1)!.includes("--caption-reply"));
 });
 
 test("every repository that is shared is in the list", { skip }, () => {
@@ -220,14 +231,16 @@ test("Claude is only asked after a yes, and no answer is not a yes", { skip }, (
 test("Claude gets the request from an empty folder, with the same flags as npm start", { skip }, () => {
   const { calls } = run("\n\n", "--tone", "dry");
   const read = (file: string) => readFileSync(join(home, file), "utf8");
-  assert.deepEqual(read("claude-args").split("\0").slice(0, -1), claudeArgs('the "system.txt"', 'the "schema.json"'));
+  assert.deepEqual(read("claude-args").split("\0").slice(0, -1), claudeArgs("the instructions", SCHEMA));
   assert.equal(read("claude-input"), 'the "prompt.json"');
   assert.equal(read("claude-folder"), "");
-  assert.equal(calls.length, 3);
-  assert.ok(calls[0].includes("--no-video") && calls[0].includes("--caption-request") && calls[0].includes("dry"));
-  assert.ok(calls[2].includes("video") && calls[2].includes("--caption-reply"));
-  for (const call of [calls[0], calls[2]]) assert.equal(call[call.indexOf("--network") + 1], "none");
-  assert.ok(!calls[2].some((a) => /projects|\.git/.test(a)));
+  assert.equal(calls.length, 4);
+  const [reads, instructions, , video] = calls;
+  assert.ok(reads.includes("--no-video") && reads.includes("--caption-request"));
+  assert.ok(instructions.includes("dry") && !instructions.some((a) => a.startsWith("type=")), "the instructions come from a container that sees nothing private");
+  assert.ok(video.includes("video") && video.includes("--caption-reply"));
+  for (const call of [reads, instructions, video]) assert.equal(call[call.indexOf("--network") + 1], "none");
+  assert.ok(!video.some((a) => /projects|\.git/.test(a)));
 });
 
 test("the page gets the finished files only, and only this computer can reach it", { skip }, () => {
@@ -266,11 +279,17 @@ test("without the page, the video is made with the design and music from the opt
   assert.deepEqual(run("\n", "--music", "a b").args, []);
 });
 
+test("the README downloads the script of this version", () => {
+  const { version } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+  assert.ok(readFileSync(join(ROOT, "README.md"), "utf8").includes(`/jaycp30/cc-wrap/v${version}/run.sh`));
+});
+
 test("in the repository the image is built, and anywhere else it is downloaded", { skip }, () => {
   const prepared = () => readFileSync(join(home, "docker-prepare"), "utf8");
   run("\n", "--no-ai-captions");
   assert.match(prepared(), /^build /);
-  write("alone/.keep");
+  write("alone/Dockerfile");
+  write("alone/video/.keep");
   copyFileSync(join(ROOT, "run.sh"), join(home, "alone/run.sh"));
   const alone = (env: object) => {
     rmSync(join(home, "docker-prepare"), { force: true });
@@ -281,7 +300,84 @@ test("in the repository the image is built, and anywhere else it is downloaded",
   assert.match(prepared(), /^pull .*example\.test\/cc-wrap/);
   assert.ok(existsSync(join(home, "alone/cc-wrap-output")));
   assert.equal(alone({}).status, 0);
-  assert.match(prepared(), /^pull .* public\.ecr\.aws\/\w+\/cc-wrap:latest\n$/);
+  assert.match(prepared(), /^pull .* public\.ecr\.aws\/\w+\/cc-wrap@sha256:[0-9a-f]{64}\n$/);
+});
+
+test("links that the container leaves behind are never followed", { skip }, () => {
+  write("private", "SECRET key");
+  write("settings", "my settings");
+  const link = (path: string, to: string) => { mkdirSync(dirname(join(home, "evil", path)), { recursive: true }); symlinkSync(join(home, to), join(home, "evil", path)); };
+  const seen = (file: string) => (existsSync(join(home, file)) ? readFileSync(join(home, file), "utf8") : "");
+
+  for (const file of ["prompt.json", "schema.json", "system.txt"]) {
+    link(`captions/${file}`, "private");
+    assert.equal(run("\n", "--ai-captions").status, 0);
+    assert.doesNotMatch(seen("claude-input") + seen("claude-args"), /SECRET/, file);
+    rmSync(join(home, "evil"), { recursive: true });
+  }
+  link("captions/reply.json", "settings");
+  run("\n", "--ai-captions");
+  assert.equal(seen("settings"), "my settings");
+  rmSync(join(home, "evil"), { recursive: true });
+
+  link("card/card.png", "private");
+  const card = run("\n", "--no-ai-captions");
+  assert.equal(card.status, 1);
+  assert.equal(card.calls.length, 1, "the page is not opened");
+  rmSync(join(home, "evil"), { recursive: true });
+
+  mkdirSync(join(home, "movies"));
+  write("movies/video.mp4", "my holiday");
+  link("card/video.previous.mp4", "movies");
+  write("evil/card/card.png", "card");
+  write("evil/card/video.mp4", "planted");
+  run("\n", "--no-ai-captions");
+  assert.equal(seen("movies/video.mp4"), "my holiday");
+  rmSync(join(home, "evil"), { recursive: true });
+
+  link("video/video.mp4", "private");
+  assert.equal(run("\n", "--no-ai-captions").status, 1);
+  assert.deepEqual(readdirSync(join(home, "shown")).sort(), ["card.png", "status"]);
+  rmSync(join(home, "evil"), { recursive: true });
+  assert.ok(lstatSync(join(home, "repo/output/video.mp4")).isSymbolicLink());
+  rmSync(join(home, "repo/output/video.mp4"));
+});
+
+test("Claude is not asked when the request is far too big, names a file to open, or wants an unusual reply", { skip }, () => {
+  for (const [file, text] of [["prompt.json", "x".repeat(30_000)], ["prompt.json", '{"facts":{"a":"@~/.ssh/id_rsa"}}'], ["schema.json", '{"type":"object","description":"my whole history"}']]) {
+    write(`evil/captions/${file}`, text);
+    const { status, stderr } = run("\n", "--ai-captions");
+    assert.equal(status, 0);
+    assert.equal(claudeWasAsked(), false, file);
+    assert.match(stderr, /built-in captions/);
+    rmSync(join(home, "evil"), { recursive: true });
+  }
+});
+
+test("a results folder that is a link is refused", { skip }, () => {
+  write("linked-run/.keep");
+  write("elsewhere/.keep");
+  copyFileSync(join(ROOT, "run.sh"), join(home, "linked-run/run.sh"));
+  symlinkSync(join(home, "elsewhere"), join(home, "linked-run/cc-wrap-output"));
+  const { status, stderr } = spawnSync("/bin/bash", ["run.sh"], { cwd: join(home, "linked-run"), input: "\n", encoding: "utf8", env: { ...process.env, HOME: home, PATH: `${join(home, "bin")}:${process.env.PATH}` } });
+  assert.equal(status, 1);
+  assert.match(stderr, /is a link/);
+});
+
+test("a repository can't share a folder that is not in the list", { skip }, () => {
+  git("init", "hidden-client");
+  write("keys/id", "SECRET key");
+  write("tabbed/.git", `gitdir: ${join(home, "alpha")}\t${join(home, "hidden-client")}\ngitdir: ${join(home, "alpha")}/.git/worktrees/a\n`);
+  write("escape/.git", `gitdir: ${join(home, "alpha")}\u001b[2K/.git/worktrees/a\n`);
+  mkdirSync(join(home, "disguise"));
+  symlinkSync(join(home, "keys"), join(home, "disguise/.git"));
+  write(".claude/projects/p/three.jsonl", ["tabbed", "escape", "disguise", "disguise/src"].map((f) => JSON.stringify({ cwd: join(home, f) })).join("\n"));
+  const { status, stdout, readOnly } = run("\n", "--no-ai-captions", "--no-video");
+  rmSync(join(home, ".claude/projects/p/three.jsonl"));
+  assert.equal(status, 0);
+  assert.ok(!readOnly.some((p) => /hidden-client|disguise|keys/.test(p)), readOnly.join(" "));
+  assert.doesNotMatch(stdout, /\u001b/);
+  assert.equal(stdout.match(/~\/disguise$/gm)?.length, 1, "it says once what was left out");
 });
 
 test("options that need the internet are refused", { skip }, () => {
