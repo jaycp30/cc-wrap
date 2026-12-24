@@ -1,4 +1,4 @@
-import { hz, random, RATE } from "./sound.js";
+import { filter, hz, random, RATE } from "./sound.js";
 
 // Scenes last whole seconds, so 180 beats a minute puts every cut on a beat.
 const BEAT = 1 / 3;
@@ -17,20 +17,6 @@ const PARTS = {
   start: "intro", journey: "verse", tokens: "verse", models: "chorus", guests: "chorus", "biggest-day": "half", rhythm: "verse",
   tools: "chorus", skills: "chorus", mcp: "verse", shipped: "chorus", personality: "half", card: "end",
 };
-
-function filter(type, frequency, q = 0.707, gain = 0, rate = RATE) {
-  const w = (2 * Math.PI * frequency) / rate, c = Math.cos(w), al = Math.sin(w) / (2 * q), A = 10 ** (gain / 40);
-  let b0, b1, b2, a0 = 1 + al, a1 = -2 * c, a2 = 1 - al;
-  if (type === "low") { b1 = 1 - c; b0 = b2 = b1 / 2; }
-  if (type === "high") { b1 = -(1 + c); b0 = b2 = -b1 / 2; }
-  if (type === "peak") { b0 = 1 + al * A; b1 = -2 * c; b2 = 1 - al * A; a0 = 1 + al / A; a2 = 1 - al / A; }
-  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-  return (x) => {
-    const y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
-    x2 = x1; x1 = x; y2 = y1; y1 = y;
-    return y;
-  };
-}
 
 function choose(song) {
   const next = random(song), pick = (list) => list[Math.floor(next() * list.length)];

@@ -29,8 +29,8 @@ Options
   --year <yyyy>             year to cover (default: this year, or last year in January)
   --out <folder>            where to write files (default: output)
   --aliases <file>          alias list (default: ~/.config/cc-wrap/aliases.json)
-  --design <name>           how the video looks: pink (default), arcade, flyer, mint or sunny
-  --music <name>            original, random, or a style and song number: punk-10 (default), 8bit-8
+  --design <name>           how the video looks: pink (default), arcade, flyer, mint, sunny or cinematic (3D, takes longer)
+  --music <name>            original, random, or a style and song number: punk-10 (default), 8bit-8, techno-7
   --ai-captions             let Claude rewrite the video's captions, through your own Claude Code login
   --tone <name>             how those captions sound: warm (default), dry or hype
   --captions <file>         with "video": use the captions in this file, such as a saved captions.json
@@ -101,14 +101,15 @@ async function writeVideo(stats: Stats, out: string, book: AliasBook, choice: Ca
   const problem = videoProblem();
   if (problem) throw new Error(problem);
   mkdirSync(out, { recursive: true });
-  const { songName } = await mixes();
+  const { songName, isFilm } = await mixes();
   console.log(`Music: ${songName(mix.music)}. To get it again: --music ${mix.music}`);
   if (pictureFor(pictures, mix)) {
     console.log("Changing the music...");
     await renderVideo(stats, {}, join(out, "video.mp4"), mix, pictures);
   } else {
     const lines = await captionLines(stats, out, book, choice);
-    console.log("Making the video. This takes about a minute, or a few minutes in Docker...");
+    const time = isFilm(mix.design) ? "6 to 8 minutes in Docker" : "about a minute, or a few minutes in Docker";
+    console.log(`Making the video. This takes ${time}...`);
     await renderVideo(stats, lines, join(out, "video.mp4"), mix, pictures);
   }
   console.log(`Video saved to ${join(out, "video.mp4")}`);

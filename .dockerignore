@@ -9,6 +9,7 @@
 !fixtures/demo.json
 !video/package.json
 !video/package-lock.json
+!video/cinema
 !video/index.html
 !video/scripts
 !video/shared

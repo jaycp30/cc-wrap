@@ -1,0 +1,14 @@
+@font-face { font-family: "Big Shoulders"; font-weight: 900; src: url("../vendor/BigShoulders_900Black.ttf"); }
+@font-face { font-family: "Dela Gothic One"; font-weight: 900; src: url("../vendor/DelaGothicOne_400Regular.ttf"); }
+
+body { margin: 0; background: #000; }
+#main { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+#film { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+
+/* Safe area: y 288-1248, x 120-888 (780 below y 840). */
+.words { position: absolute; margin: 0; color: #fff3e2; font: 900 128px/0.98 "Big Shoulders", "Dela Gothic One", sans-serif; font-kerning: none; text-shadow: 0 2px 6px rgb(4 8 16 / 0.7), 0 0 28px rgb(4 8 16 / 0.75); }
+.note { color: #ffd9a8; line-height: 1.12; }
+.hot { color: #ff8a4c; }
+.line { display: block; white-space: nowrap; }
+.word { display: inline-block; }
+.plate { margin: -10px 0 0 -20px; padding: 12px 22px 14px 20px; border-left: 6px solid #ff8a4c; background: rgb(5 9 18 / 0.82); text-shadow: none; }

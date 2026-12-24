@@ -1,10 +1,12 @@
-// Two inks on paper. "both" is where the inks overlap.
+// Two inks on paper. "both" is where the inks overlap. A design with a "film" has its own folder and scenes,
+// and uses these colours only on the page.
 export const DESIGNS = {
   pink: { name: "Pink and blue", paper: "#f9d5df", dark: "#1F35B8", bright: "#FF5A3C", both: "#1a1440", dots: "round" },
   arcade: { name: "Arcade", paper: "#def2fb", dark: "#4a1fa8", bright: "#ff5fa8", both: "#200a4a", dots: "square" },
   flyer: { name: "Punk flyer", paper: "#f4efe4", dark: "#1a1a1a", bright: "#ff3b2a", both: "#140605", dots: "lines" },
   mint: { name: "Mint", paper: "#dff6ea", dark: "#0e5a52", bright: "#ff7a4a", both: "#0a2b26", dots: "round" },
   sunny: { name: "Sunny", paper: "#ffe28a", dark: "#5a1f7a", bright: "#ff5a4a", both: "#33102b", dots: "round" },
+  cinematic: { name: "Cinematic 3D", paper: "#ffe6cc", dark: "#16244d", bright: "#ff7a45", both: "#060a18", film: "cinema" },
 };
 
 const parts = (color) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));

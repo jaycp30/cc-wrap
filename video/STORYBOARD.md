@@ -180,4 +180,4 @@ Users will be able to choose a style. To keep that cheap, this build separates t
 - **Scene content**, shared by every style: the scene ids, timings, captions, numbers, fallbacks and personality rules.
 - **Style**: colours, fonts, drawings and transitions. Each style lives in its own folder.
 
-Two-Ink Zine ships first. Night Line (the transit map) is the planned second style. A picker belongs in the stage 5 preview.
+Two-Ink Zine ships first. The cinematic design is the second style. It uses the same scenes, captions and timing, drawn as one 3D shot in `cinema/`.

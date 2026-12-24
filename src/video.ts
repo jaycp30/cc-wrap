@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -8,7 +8,8 @@ import { mixes, VIDEO_DIR, type Mix } from "./mixes.ts";
 import type { Stats } from "./types.ts";
 
 const RENDERER = join(VIDEO_DIR, "node_modules", ".bin", "hyperframes");
-const TEMPLATE = ["index.html", "shared", "zine"];
+// The container draws 3D without a graphics card, so this film has fewer frames. The bitrate limit keeps the file easy to share.
+const FILM = ["--fps", "24", "--workers", "3", "--max-bitrate", "8M"];
 
 export function videoProblem(videoDir = VIDEO_DIR): string | null {
   if (!existsSync(join(videoDir, "index.html"))) return "The video needs the full cc-wrap repository, not just the app.";
@@ -51,24 +52,27 @@ export async function renderVideo(stats: Stats, lines: Lines, target: string, mi
   // Renamed at the end, so a failed run leaves no half video.
   const unfinished = target.replace(/\.mp4$/, ".unfinished.mp4");
   try {
-    const made = join(work, "video.mp4"), picture = pictureFor(pictures, mix);
-    if (picture) {
+    const made = join(work, "video.mp4"), lists = await mixes(), film = lists.isFilm(mix.design);
+    const addSong = async (picture: string) => {
       const sound = join(work, "score.wav");
-      writeFileSync(sound, (await mixes()).wav(mix.music, (await content()).buildContent(stats).schedule));
+      writeFileSync(sound, lists.wav(mix.music, (await content()).buildContent(stats).schedule));
       await run("ffmpeg", ["-v", "error", "-i", picture, "-i", sound, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", made]);
-      copyFileSync(made, unfinished);
-      return renameSync(unfinished, target);
+    };
+    const earlier = pictureFor(pictures, mix);
+    if (earlier) await addSong(earlier);
+    else {
+      const variables = join(work, "variables.json");
+      writeFileSync(variables, JSON.stringify({ stats: JSON.stringify(stats), lines: JSON.stringify(lines) }));
+      const profile = join(work, "stats.json");
+      writeFileSync(profile, JSON.stringify(stats));
+      // A copy per render, so two runs can't clash and the app folder can be read-only.
+      const project = join(work, "video"), rendered = film ? join(work, "silent.mp4") : made;
+      await run(process.execPath, [join("scripts", "prepare.mjs"), profile, project, mix.design, mix.music]);
+      await run(RENDERER, ["render", project, "--strict-variables", "--variables-file", variables, ...(film ? FILM : []), "--output", rendered]);
+      if (pictures) copyFileSync(rendered, join(pictures, `${mix.design}.mp4`));
+      // With sound in the page, the renderer first seeks through the whole film, and drawing it in 3D takes too long.
+      if (film) await addSong(rendered);
     }
-    const variables = join(work, "variables.json");
-    writeFileSync(variables, JSON.stringify({ stats: JSON.stringify(stats), lines: JSON.stringify(lines) }));
-    const profile = join(work, "stats.json");
-    writeFileSync(profile, JSON.stringify(stats));
-    // A copy per render, so two runs can't clash and the app folder can be read-only.
-    const project = join(work, "video");
-    for (const part of TEMPLATE) cpSync(join(VIDEO_DIR, part), join(project, part), { recursive: true });
-    await run(process.execPath, [join("scripts", "prepare.mjs"), profile, project, mix.design, mix.music]);
-    await run(RENDERER, ["render", project, "--strict-variables", "--variables-file", variables, "--output", made]);
-    if (pictures) copyFileSync(made, join(pictures, `${mix.design}.mp4`));
     copyFileSync(made, unfinished);
     renameSync(unfinished, target);
   } finally {

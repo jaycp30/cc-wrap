@@ -1,5 +1,5 @@
 // Usage: node prepare.mjs [stats.json] [folder] [design] [music]
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -14,6 +14,16 @@ const target = process.argv[3] ? resolve(process.argv[3]) : root;
 const design = DESIGNS[process.argv[4] ?? "pink"], music = process.argv[5] ?? "original";
 const at = (...parts) => join(root, ...parts);
 const to = (...parts) => join(target, ...parts);
+const demo = JSON.parse(readFileSync(at("../fixtures/demo.json"), "utf8"));
+const stats = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], "utf8")) : demo;
+const FONTS = "node_modules/@expo-google-fonts";
+
+if (target !== root) {
+  const film = design.film ?? "zine";
+  mkdirSync(target, { recursive: true });
+  for (const part of ["shared", film]) cpSync(at(part), to(part), { recursive: true });
+  copyFileSync(at(design.film ? `${film}/index.html` : "index.html"), to("index.html"));
+}
 for (const dir of ["vendor", "generated"]) {
   rmSync(to(dir), { recursive: true, force: true });
   mkdirSync(to(dir));
@@ -27,7 +37,7 @@ copyFileSync(at("node_modules/@expo-google-fonts/courier-prime/700Bold/CourierPr
 // Scenes set up synchronously, so Three.js has to be a plain script.
 await build({
   stdin: {
-    contents: "export { BufferAttribute, BufferGeometry, NormalBlending, PerspectiveCamera, Points, Scene, ShaderMaterial, WebGLRenderer } from 'three';",
+    contents: design.film ? "export * from 'three';" : "export { BufferAttribute, BufferGeometry, NormalBlending, PerspectiveCamera, Points, Scene, ShaderMaterial, WebGLRenderer } from 'three';",
     resolveDir: root,
   },
   bundle: true, minify: true, format: "iife", globalName: "THREE", legalComments: "inline",
@@ -37,10 +47,30 @@ await build({
 writeFileSync(to("generated/design.js"), `window.DESIGN = ${JSON.stringify(design)};\n`);
 writeFileSync(to("generated/design.css"), `:root { ${Object.entries(printed(design)).map(([name, color]) => `--${name}: ${color};`).join(" ")} }\n`);
 
+const round = (n) => Number(n.toFixed(4));
+
+// The cinematic film builds its letters in 3D, so it needs their outlines.
+if (design.film) {
+  const glyphs = {}, bake = (file, chars) => {
+    const font = fontkit.openSync(at(FONTS, file)), em = font.unitsPerEm;
+    for (const char of chars) {
+      const code = char.codePointAt(0);
+      if (glyphs[char] || !font.hasGlyphForCodePoint(code)) continue;
+      const { advanceWidth, path } = font.glyphForCodePoint(code);
+      glyphs[char] = { width: round(advanceWidth / em), path: path.commands.map(({ command, args }) => [command, ...args.map((n) => round(n / em))]) };
+    }
+  };
+  const ascii = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join("");
+  bake("big-shoulders/900Black/BigShoulders_900Black.ttf", new Set(ascii + JSON.stringify(stats)));
+  bake("dela-gothic-one/400Regular/DelaGothicOne_400Regular.ttf", new Set("一二三四五六七八九十月" + JSON.stringify(stats)));
+  writeFileSync(to("generated/glyphs.js"), `window.GLYPHS = ${JSON.stringify(glyphs)};\n`);
+  copyFileSync(at(FONTS, "big-shoulders/900Black/BigShoulders_900Black.ttf"), to("vendor/BigShoulders_900Black.ttf"));
+  copyFileSync(at(FONTS, "dela-gothic-one/400Regular/DelaGothicOne_400Regular.ttf"), to("vendor/DelaGothicOne_400Regular.ttf"));
+}
+
 const GRID = 56; // points per em, across and down
 const font = fontkit.openSync(at(heading));
 const em = font.unitsPerEm;
-const round = (n) => Number(n.toFixed(4));
 
 function contours(path) {
   const shapes = [];
@@ -99,11 +129,10 @@ widths["\u00a0"] = widths[" "];
 const metrics = { grid: GRID, ascent: round(font.ascent / em), descent: round(-font.descent / em), widths, points };
 writeFileSync(to("generated/heading-font.js"), `window.HEADING_FONT = ${JSON.stringify(metrics)};\n`);
 
-const demo = JSON.parse(readFileSync(at("../fixtures/demo.json"), "utf8"));
 writeFileSync(to("generated/demo-stats.js"), `window.DEMO_STATS = ${JSON.stringify(demo)};\n`);
 
-const stats = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], "utf8")) : demo;
-writeFileSync(to("generated/score.wav"), toWav(compose(music, CCWrap.buildContent(stats).schedule)));
+// The film gets its song after it is drawn.
+if (!design.film) writeFileSync(to("generated/score.wav"), toWav(compose(music, CCWrap.buildContent(stats).schedule)));
 
 const counts = Object.entries(points).map(([char, p]) => `${char}:${p.length / 2}`).join(" ");
 console.log(`Prepared vendor/ and generated/. Points per digit: ${counts}`);

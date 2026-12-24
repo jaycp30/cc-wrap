@@ -12,7 +12,7 @@ const loudness = (samples: Float32Array, from: number, to: number) => {
   const part = samples.subarray(from * RATE, to * RATE);
   return Math.sqrt(part.reduce((sum, s) => sum + s * s, 0) / part.length);
 };
-const STYLES = ["original", "punk-10", "8bit-8"];
+const STYLES = ["original", "punk-10", "8bit-8", "techno-7"];
 
 for (const song of STYLES) {
   test(`${song} lasts as long as the video, never clips, and is the same every time`, () => {
@@ -38,11 +38,11 @@ for (const song of STYLES) {
 }
 
 test("only real songs are accepted, and a random one can be asked for again", () => {
-  for (const id of [...SONGS, "punk-9999"]) assert.ok(isSong(id), id);
+  for (const id of [...SONGS, "punk-9999", "techno-9999"]) assert.ok(isSong(id), id);
   for (const id of ["", "punk", "punk-0", "punk-10000", "punk-10 x", "jazz-1", "constructor", "../punk-10"]) assert.ok(!isSong(id), id);
   const song = randomSong();
   assert.ok(isSong(song));
-  assert.match(songName(song), /^(Pop-punk|8-bit), song \d+$/);
+  assert.match(songName(song), /^(Pop-punk|8-bit|Tokyo techno), song \d+$/);
 });
 
 test("the WAV header says what the file holds", () => {
