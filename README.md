@@ -23,7 +23,7 @@ captions, so it needs your keyboard.
 Your card comes first, and a page opens. Pick a design and music there, and the app makes your video, which takes a few
 minutes. The results go to a new folder called `cc-wrap-output`: `stats.json`, `card.png` and `video.mp4`.
 
-The first run downloads about 460 MB, which takes 1.8 GB of disk space. If you only want the card, use
+The first run downloads about 480 MB, which takes 1.8 GB of disk space. If you only want the card, use
 `bash run.sh --no-video`. `bash run.sh --help` lists the other options.
 
 The image is public on Amazon ECR: [gallery.ecr.aws/h1s5q4n8/cc-wrap](https://gallery.ecr.aws/h1s5q4n8/cc-wrap). `run.sh`
