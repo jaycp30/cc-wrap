@@ -1,6 +1,6 @@
 {
   "name": "cc-wrap",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Unofficial year in review for Claude Code, built from your own local history",
   "license": "MIT",
