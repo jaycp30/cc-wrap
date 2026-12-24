@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-composition-variables='[{"id":"stats","type":"string","label":"stats.json as text (empty uses the made-up demo)","default":""},{"id":"lines","type":"string","label":"captions.json as text (empty uses the built-in lines)","default":""}]'>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1080, height=1920" />
+  <title>cc-wrap</title>
+  <link rel="stylesheet" href="anime/anime.css" />
+  <script src="vendor/gsap.min.js"></script>
+  <script src="vendor/three.global.min.js"></script>
+  <script src="generated/demo-stats.js"></script>
+  <script src="generated/glyphs.js"></script>
+  <script src="shared/content.js"></script>
+  <script src="shared/words.js"></script>
+  <script>
+    window.ANIME = { scale: 0.75 }; // The container has no graphics card. Full size takes half as long again.
+  </script>
+  <script src="anime/paint.js"></script>
+  <script src="anime/mascot.js"></script>
+  <script src="anime/stage.js"></script>
+  <script src="anime/scenes.js"></script>
+  <script src="anime/film.js"></script>
+</head>
+<body>
+  <div id="main" data-composition-id="main" data-start="0" data-width="1080" data-height="1920" data-duration="60">
+    <canvas id="film" width="1080" height="1920" data-layout-allow-overflow></canvas>
+  </div>
+  <script>
+    const { stats, lines } = window.__hyperframes?.getVariables?.() ?? {};
+    const content = CCWrap.buildContent(stats ? JSON.parse(stats) : window.DEMO_STATS, lines ? JSON.parse(lines) : {});
+    const timeline = gsap.timeline({ paused: true }), drawFrame = Film.createFilm(document.getElementById("film"), content);
+    // Seeking can skip onUpdate callbacks, so GSAP writes to `seconds` instead.
+    let now = 0;
+    const clock = { get seconds() { return now; }, set seconds(t) { now = t; drawFrame(t); } };
+    drawFrame(0);
+    timeline.fromTo(clock, { seconds: 0 }, { seconds: 60, duration: 60, ease: "none" }, 0);
+    Film.addWords(document.getElementById("main"), timeline, content);
+    window.__timelines = { main: timeline };
+  </script>
+</body>
+</html>

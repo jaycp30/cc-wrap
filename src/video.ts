@@ -8,7 +8,7 @@ import { mixes, VIDEO_DIR, type Mix } from "./mixes.ts";
 import type { Stats } from "./types.ts";
 
 const RENDERER = join(VIDEO_DIR, "node_modules", ".bin", "hyperframes");
-// The container draws 3D without a graphics card, so this film has fewer frames. The bitrate limit keeps the file easy to share.
+// The container draws the films without a graphics card, so they have fewer frames. The bitrate limit keeps the file easy to share.
 const FILM = ["--fps", "24", "--workers", "3", "--max-bitrate", "8M"];
 
 export function videoProblem(videoDir = VIDEO_DIR): string | null {
@@ -70,7 +70,7 @@ export async function renderVideo(stats: Stats, lines: Lines, target: string, mi
       await run(process.execPath, [join("scripts", "prepare.mjs"), profile, project, mix.design, mix.music]);
       await run(RENDERER, ["render", project, "--strict-variables", "--variables-file", variables, ...(film ? FILM : []), "--output", rendered]);
       if (pictures) copyFileSync(rendered, join(pictures, `${mix.design}.mp4`));
-      // With sound in the page, the renderer first seeks through the whole film, and drawing it in 3D takes too long.
+      // With sound in the page, the renderer first seeks through the whole film, which takes too long.
       if (film) await addSong(rendered);
     }
     copyFileSync(made, unfinished);

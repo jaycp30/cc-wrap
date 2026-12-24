@@ -29,7 +29,7 @@ Options
   --year <yyyy>             year to cover (default: this year, or last year in January)
   --out <folder>            where to write files (default: output)
   --aliases <file>          alias list (default: ~/.config/cc-wrap/aliases.json)
-  --design <name>           how the video looks: pink (default), arcade, flyer, mint, sunny or cinematic (3D, takes longer)
+  --design <name>           how the video looks: pink (default), arcade, flyer, mint, sunny, cinematic or anime (the last two take longer)
   --music <name>            original, random, or a style and song number: punk-10 (default), 8bit-8, techno-7
   --ai-captions             let Claude rewrite the video's captions, through your own Claude Code login
   --tone <name>             how those captions sound: warm (default), dry or hype
@@ -108,7 +108,7 @@ async function writeVideo(stats: Stats, out: string, book: AliasBook, choice: Ca
     await renderVideo(stats, {}, join(out, "video.mp4"), mix, pictures);
   } else {
     const lines = await captionLines(stats, out, book, choice);
-    const time = isFilm(mix.design) ? "6 to 8 minutes in Docker" : "about a minute, or a few minutes in Docker";
+    const time = isFilm(mix.design) ? "4 to 8 minutes in Docker" : "about a minute, or a few minutes in Docker";
     console.log(`Making the video. This takes ${time}...`);
     await renderVideo(stats, lines, join(out, "video.mp4"), mix, pictures);
   }

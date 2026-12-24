@@ -1,0 +1,14 @@
+@font-face { font-family: "Mochiy Pop One"; src: url("../vendor/MochiyPopOne_400Regular.ttf"); }
+
+body { margin: 0; background: #000; }
+#main { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+#film { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+
+/* Safe area: y 288-1248, x 120-888 (780 below y 840). */
+.words { position: absolute; margin: 0; color: #fffaf0; font: 400 84px/1.12 "Mochiy Pop One", sans-serif; font-kerning: none; -webkit-text-stroke: 0.17em #3d2b3f; paint-order: stroke fill; text-shadow: 0 0.08em 0 rgb(61 43 63 / 0.5); }
+.note { line-height: 1.28; -webkit-text-stroke-width: 0.24em; }
+.hot { color: #ffd166; }
+.ink { color: #3d2b3f; -webkit-text-stroke: 0; text-shadow: none; }
+.ink.hot { color: #d9583a; }
+.line { display: block; white-space: nowrap; }
+.word { display: inline-block; }

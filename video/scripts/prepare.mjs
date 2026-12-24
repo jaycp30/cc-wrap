@@ -1,6 +1,6 @@
 // Usage: node prepare.mjs [stats.json] [folder] [design] [music]
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import * as fontkit from "fontkit";
@@ -49,9 +49,14 @@ writeFileSync(to("generated/design.css"), `:root { ${Object.entries(printed(desi
 
 const round = (n) => Number(n.toFixed(4));
 
-// The cinematic film builds its letters in 3D, so it needs their outlines.
+// The films draw their own letters, so they need the outlines. The first font that has a letter is used.
+const FILM_FONTS = {
+  cinema: ["big-shoulders/900Black/BigShoulders_900Black.ttf", "dela-gothic-one/400Regular/DelaGothicOne_400Regular.ttf"],
+  anime: ["mochiy-pop-one/400Regular/MochiyPopOne_400Regular.ttf"],
+};
 if (design.film) {
-  const glyphs = {}, bake = (file, chars) => {
+  const glyphs = {}, chars = new Set(Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join("") + "一二三四五六七八九十月" + JSON.stringify(stats));
+  for (const file of FILM_FONTS[design.film]) {
     const font = fontkit.openSync(at(FONTS, file)), em = font.unitsPerEm;
     for (const char of chars) {
       const code = char.codePointAt(0);
@@ -59,13 +64,9 @@ if (design.film) {
       const { advanceWidth, path } = font.glyphForCodePoint(code);
       glyphs[char] = { width: round(advanceWidth / em), path: path.commands.map(({ command, args }) => [command, ...args.map((n) => round(n / em))]) };
     }
-  };
-  const ascii = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join("");
-  bake("big-shoulders/900Black/BigShoulders_900Black.ttf", new Set(ascii + JSON.stringify(stats)));
-  bake("dela-gothic-one/400Regular/DelaGothicOne_400Regular.ttf", new Set("一二三四五六七八九十月" + JSON.stringify(stats)));
+    copyFileSync(at(FONTS, file), to("vendor", basename(file)));
+  }
   writeFileSync(to("generated/glyphs.js"), `window.GLYPHS = ${JSON.stringify(glyphs)};\n`);
-  copyFileSync(at(FONTS, "big-shoulders/900Black/BigShoulders_900Black.ttf"), to("vendor/BigShoulders_900Black.ttf"));
-  copyFileSync(at(FONTS, "dela-gothic-one/400Regular/DelaGothicOne_400Regular.ttf"), to("vendor/DelaGothicOne_400Regular.ttf"));
 }
 
 const GRID = 56; // points per em, across and down

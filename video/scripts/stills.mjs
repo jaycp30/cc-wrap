@@ -15,8 +15,8 @@ for (const design of chosen.length ? chosen : Object.keys(DESIGNS)) {
   const { film } = DESIGNS[design];
   const work = mkdtempSync(join(tmpdir(), "cc-wrap-still-")), project = join(work, "video"), shots = join(work, "shots");
   run(process.execPath, ["scripts/prepare.mjs", "../fixtures/demo.json", project, design]);
-  run("node_modules/.bin/hyperframes", ["snapshot", project, "--no-end", "--at", film ? "51.7" : "53", "--output", shots]);
+  run("node_modules/.bin/hyperframes", ["snapshot", project, "--no-end", "--at", film === "anime" ? "2.7" : film ? "51.7" : "53", "--output", shots]);
   const shot = readdirSync(shots).find((name) => name.endsWith(".png"));
-  run("ffmpeg", ["-v", "error", "-y", "-i", join(shots, shot), "-vf", `crop=1060:1060:10:${film ? 500 : 860},scale=360:-1`, "-q:v", "3", join(stills, `${design}.jpg`)]);
+  run("ffmpeg", ["-v", "error", "-y", "-i", join(shots, shot), "-vf", `crop=1060:1060:10:${film === "anime" ? 640 : film ? 500 : 860},scale=360:-1`, "-q:v", "3", join(stills, `${design}.jpg`)]);
   rmSync(work, { recursive: true, force: true });
 }

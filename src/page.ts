@@ -75,7 +75,7 @@ const script = (picker: Picker) => {
     }
     first = false;
     if (now.state === "making") {
-      status.textContent = made.has(now.design) ? `Changing the music to ${now.name}. This takes a few seconds.` : `Your music is ${now.name}. This takes ${picker.designs.find((d) => d.id === now.design)?.film ? "6 to 8 minutes, because every frame is drawn in 3D" : "a few minutes"}. Keep Terminal open.`;
+      status.textContent = made.has(now.design) ? `Changing the music to ${now.name}. This takes a few seconds.` : `Your music is ${now.name}. This takes ${picker.designs.find((d) => d.id === now.design)?.film ? "4 to 8 minutes, because every frame is a detailed picture" : "a few minutes"}. Keep Terminal open.`;
     } else if (now.state === "failed") {
       status.textContent = "The video could not be made. Terminal says why. You can try again.";
     } else if (now.state === "ready") {

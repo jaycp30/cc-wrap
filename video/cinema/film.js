@@ -65,22 +65,10 @@
     };
   }
 
-  // One line if it fits at 72% of the size or more, otherwise lines of even length.
-  function lines(text, size, width, most) {
-    const words = text.split(" "), wide = (row) => textWidth(row, 1);
-    const halves = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]);
-    // A break after a sentence may be a little less even.
-    const uneven = (rows) => Math.max(...rows.map(wide)) * (/[.!?]$/.test(rows[0]) ? 0.8 : 1);
-    halves.sort((a, b) => uneven(a) - uneven(b));
-    const fits = (rows) => Math.min(size, width / Math.max(...rows.map(wide)));
-    const rows = most > 1 && halves.length && fits([text]) < size * 0.72 ? halves[0] : [text];
-    return { rows, fitted: Math.floor(fits(rows)) };
-  }
-
   function addWords(stage, timeline, content) {
     for (const { id, start, seconds } of content.schedule) {
       for (const { text, top, left = 120, size, width = 760, lines: most, at, note, hot, stays, plate } of window.SCENE_MAKERS[id](content[id], seconds).words) {
-        const { rows, fitted } = lines(text, size, width, most), block = document.createElement(note ? "p" : "h1"), words = [];
+        const { rows, fitted } = window.fitLines(text, size, width, most, textWidth), block = document.createElement(note ? "p" : "h1"), words = [];
         block.className = ["words", note && "note", hot && "hot", plate && "plate"].filter(Boolean).join(" ");
         Object.assign(block.style, { top: `${top}px`, left: `${left}px`, fontSize: `${fitted}px` });
         for (const row of rows) {
