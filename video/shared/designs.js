@@ -8,6 +8,7 @@ export const DESIGNS = {
   sunny: { name: "Sunny", paper: "#ffe28a", dark: "#5a1f7a", bright: "#ff5a4a", both: "#33102b", dots: "round" },
   cinematic: { name: "Cinematic 3D", paper: "#ffe6cc", dark: "#16244d", bright: "#ff7a45", both: "#060a18", film: "cinema" },
   anime: { name: "Anime", paper: "#ffeccf", dark: "#22527c", bright: "#e0704a", both: "#2a1b2d", film: "anime" },
+  chronicle: { name: "Chronicle", paper: "#f4ecd8", dark: "#34506a", bright: "#d9805a", both: "#24160e", film: "chronicle" },
 };
 
 const parts = (color) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));

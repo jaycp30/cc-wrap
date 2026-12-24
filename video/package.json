@@ -12,8 +12,10 @@
   "devDependencies": {
     "@expo-google-fonts/big-shoulders": "0.4.1",
     "@expo-google-fonts/bowlby-one": "0.4.1",
+    "@expo-google-fonts/cormorant-garamond": "0.4.1",
     "@expo-google-fonts/courier-prime": "0.4.1",
     "@expo-google-fonts/dela-gothic-one": "0.4.1",
+    "@expo-google-fonts/im-fell-english-sc": "0.4.0",
     "@expo-google-fonts/mochiy-pop-one": "0.4.1",
     "esbuild": "0.28.2",
     "fontkit": "2.0.4",

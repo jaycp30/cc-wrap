@@ -24,7 +24,7 @@ export async function mixes() {
       if (typeof design !== "string" || typeof music !== "string") throw new Error("A mix needs the name of a design and a song.");
       if (!Object.hasOwn(DESIGNS, design)) throw new Error(`"${design}" is not a design. Choose ${Object.keys(DESIGNS).join(", ")}.`);
       if (music === "random") return { design, music: randomSong() };
-      if (!isSong(music)) throw new Error(`"${music}" is not a song. Choose original, random, or a style and number such as punk-10, 8bit-8, techno-7 or pop-2.`);
+      if (!isSong(music)) throw new Error(`"${music}" is not a song. Choose original, random, or a style and number such as punk-10, 8bit-8, techno-7, pop-2 or march-1.`);
       return { design, music };
     },
   };

@@ -1,17 +1,18 @@
 import * as chip from "./chip.js";
+import * as march from "./march.js";
 import * as original from "./original.js";
 import * as pop from "./pop.js";
 import * as punk from "./punk.js";
 import * as techno from "./techno.js";
 
 const STYLES = {
-  punk: { name: "Pop-punk", compose: punk.compose }, "8bit": { name: "8-bit", compose: chip.compose }, techno: { name: "Tokyo techno", compose: techno.compose }, pop: { name: "Anime pop", compose: pop.compose },
+  punk: { name: "Pop-punk", compose: punk.compose }, "8bit": { name: "8-bit", compose: chip.compose }, techno: { name: "Tokyo techno", compose: techno.compose }, pop: { name: "Anime pop", compose: pop.compose }, march: { name: "Fantasy march", compose: march.compose },
 };
 
-export const SONGS = ["punk-10", "punk-8", "punk-4", "8bit-8", "8bit-1", "8bit-4", "techno-7", "techno-4", "techno-9", "pop-2", "pop-3", "original"];
+export const SONGS = ["punk-10", "punk-8", "punk-4", "8bit-8", "8bit-1", "8bit-4", "techno-7", "techno-4", "techno-9", "pop-2", "pop-3", "march-1", "march-3", "original"];
 
 function parse(id) {
-  const [, style, song] = /^(punk|8bit|techno|pop)-([1-9]\d{0,3})$/.exec(id) ?? [];
+  const [, style, song] = /^(punk|8bit|techno|pop|march)-([1-9]\d{0,3})$/.exec(id) ?? [];
   return style && { ...STYLES[style], song: Number(song) };
 }
 

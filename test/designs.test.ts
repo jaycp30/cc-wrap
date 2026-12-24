@@ -26,6 +26,6 @@ test("the pink design keeps the colours it always had", () => {
 test("unknown names are refused, and random becomes a song with a number", async () => {
   const { pick } = await mixes();
   assert.deepEqual(pick(DEFAULT_MIX), DEFAULT_MIX);
-  assert.match(pick({ design: "arcade", music: "random" }).music, /^(punk|8bit|techno|pop)-\d+$/);
+  assert.match(pick({ design: "arcade", music: "random" }).music, /^(punk|8bit|techno|pop|march)-\d+$/);
   for (const mix of [{ design: "constructor", music: "original" }, { design: "pink", music: "jazz" }]) assert.throws(() => pick(mix), /is not a/);
 });

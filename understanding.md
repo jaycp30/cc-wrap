@@ -47,6 +47,7 @@ Tick an item only after explaining it out loud without looking at the code.
 
 - [ ] Why both 120 and 180 beats a minute put every cut on a beat, and why most other speeds would not (`video/shared/music`)
 - [ ] Why a new song takes seconds but a new design takes minutes (`renderVideo` in `src/video.ts`)
+- [ ] Why a film can look right on the Mac and wrong in the container, and which one to check (`video/chronicle/world.js`)
 - [ ] Why the inks look different on each paper colour (`printed` in `video/shared/designs.js`)
 
 ## AI captions

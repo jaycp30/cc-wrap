@@ -16,7 +16,7 @@ before(async () => {
   page.THREE = load("three");
   const letter = { width: 0.5, path: [["moveTo", 0.05, 0], ["lineTo", 0.45, 0], ["lineTo", 0.45, 0.8], ["lineTo", 0.05, 0.8], ["closePath"]] };
   page.GLYPHS = new Proxy({}, { get: () => letter });
-  for (const file of ["paint", "mascot", "stage", "scenes"]) await import(new URL(`../video/anime/${file}.js`, import.meta.url).href);
+  for (const file of ["shared/paint", "shared/mascot", "anime/stage", "anime/scenes"]) await import(new URL(`../video/${file}.js`, import.meta.url).href);
 });
 
 const names = (count: number, word: string) => Array.from({ length: count }, (_, i) => ({ name: `${word} with a long name ${i}`, uses: 90_000 - i }));

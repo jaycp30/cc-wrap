@@ -8,7 +8,7 @@
 #   ./run.sh --ai-captions      let Claude write the captions, without asking first
 #   ./run.sh --no-ai-captions   use the built-in captions, without asking first
 #   ./run.sh --tone dry         how Claude's captions sound: warm, dry or hype
-#   ./run.sh --design arcade    how the video looks: pink, arcade, flyer, mint, sunny, cinematic or anime
+#   ./run.sh --design arcade    how the video looks: pink, arcade, flyer, mint, sunny, cinematic, anime or chronicle
 #   ./run.sh --music 8bit-8     original, random, or a style and song number, such as punk-10
 #   ./run.sh --no-page          make the video straight away and don't open the page
 set -euo pipefail

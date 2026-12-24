@@ -94,7 +94,7 @@ test("the picker leaves one checked mix at a time, and only for its own page", a
     writeFileSync(join(results, "status"), "ready arcade 8bit-8\n");
     assert.equal((await status()).state, "ready");
     assert.equal(await make({ design: "pink", music: "random" }), 202);
-    assert.match(readFileSync(wanted, "utf8"), /^pink (punk|8bit|techno|pop)-\d+\n$/);
+    assert.match(readFileSync(wanted, "utf8"), /^pink (punk|8bit|techno|pop|march)-\d+\n$/);
   } finally {
     picker.close();
   }

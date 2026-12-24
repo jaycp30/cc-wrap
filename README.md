@@ -33,15 +33,16 @@ downloads it for you, so you don't need to pull it or have an AWS account.
 
 | Designs | Music |
 |---|---|
-| `pink`, `arcade`, `flyer`, `mint`, `sunny`, `cinematic`, `anime` | `punk-10`, `punk-8`, `punk-4`, `8bit-8`, `8bit-1`, `8bit-4`, `techno-7`, `techno-4`, `techno-9`, `pop-2`, `pop-3`, `original` |
+| `pink`, `arcade`, `flyer`, `mint`, `sunny`, `cinematic`, `anime`, `chronicle` | `punk-10`, `punk-8`, `punk-4`, `8bit-8`, `8bit-1`, `8bit-4`, `techno-7`, `techno-4`, `techno-9`, `pop-2`, `pop-3`, `march-1`, `march-3`, `original` |
 
-`cinematic` is a 3D film, and `anime` is a painted one. They take 4 to 8 minutes to make, longer than the others.
+`cinematic` is a 3D film, `anime` is a painted one, and `chronicle` is a small tiled world on old paper. They take 4 to
+8 minutes to make, longer than the others.
 
 You can hear each song on the page before you choose, and make as many mixes as you like. A new song for a design you
 already made takes seconds. `video.mp4` is always the last mix, so save the ones you want to keep from the page.
 
-"Surprise me" writes a new pop-punk, 8-bit, Tokyo techno or anime pop song. Every song has a number, and the same
-number always gives the same song. To get one again, or to skip the page:
+"Surprise me" writes a new pop-punk, 8-bit, Tokyo techno, anime pop or fantasy march song. Every song has a number, and
+the same number always gives the same song. To get one again, or to skip the page:
 
 ```bash
 bash run.sh --design arcade --music punk-4821 --no-page
@@ -215,6 +216,7 @@ cc-wrap/
 │   ├── zine/         the 13 scenes of the printed designs
 │   ├── cinema/       the 13 scenes of the cinematic design, in 3D
 │   ├── anime/        the 13 scenes of the anime design
+│   ├── chronicle/    the 13 scenes of the chronicle design, in 3D
 │   ├── shared/       captions, timing, designs and music
 │   ├── stills/       pictures on the design buttons
 │   └── scripts/      prepares the video files, pictures and song previews

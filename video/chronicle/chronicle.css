@@ -1,0 +1,18 @@
+/* Numbers come from a font whose figures all stand on the line. */
+@font-face { font-family: "Chronicle Figures"; src: url("../vendor/CormorantGaramond_700Bold.ttf"); unicode-range: U+2C, U+2E, U+30-39; }
+@font-face { font-family: "IM Fell English SC"; src: url("../vendor/IMFellEnglishSC_400Regular.ttf"); }
+@font-face { font-family: "Cormorant Garamond Italic"; src: url("../vendor/CormorantGaramond_700Bold_Italic.ttf"); }
+@font-face { font-family: "Mochiy Pop One"; src: url("../vendor/MochiyPopOne_400Regular.ttf"); }
+
+body { margin: 0; background: #000; }
+#main { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+#film { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+
+/* Safe area: y 288-1248, x 120-888 (780 below y 840). */
+.words { position: absolute; margin: 0; color: #3a2a1a; font: 400 92px/1.08 "Chronicle Figures", "IM Fell English SC", "Mochiy Pop One", serif; font-variant-numeric: lining-nums; font-kerning: none; -webkit-text-stroke: 0.13em #f4ecd8; paint-order: stroke fill; }
+.note { font-family: "Cormorant Garamond Italic", "Mochiy Pop One", serif; line-height: 1.16; -webkit-text-stroke-width: 0.2em; }
+.hot { color: #8a3b22; }
+.night { color: #f8ecca; -webkit-text-stroke-color: #241d3c; }
+.night.hot { color: #f4cf7a; }
+.line { display: block; white-space: nowrap; }
+.word { display: inline-block; }

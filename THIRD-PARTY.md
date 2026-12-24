@@ -14,7 +14,7 @@ cc-wrap itself is under the MIT licence. The image also contains the software be
 | esbuild 0.28.2 | MIT | `/app/video/node_modules/esbuild/LICENSE.md` |
 | fontkit, brotli.js and dfa | MIT, by Devon Govett | The MIT text below. Source: https://github.com/foliojs/fontkit, https://github.com/devongovett/brotli.js, https://github.com/devongovett/dfa |
 | Three.js and the other npm packages | Mostly MIT, some Apache-2.0, ISC and BSD | A licence file in each package's folder, in `/app/node_modules` and `/app/video/node_modules` |
-| Bowlby One, Courier Prime, Big Shoulders, Dela Gothic One, Mochiy Pop One, Bricolage Grotesque and DM Mono | SIL Open Font License 1.1 | `@expo-google-fonts` in the same folders |
+| Bowlby One, Courier Prime, Big Shoulders, Dela Gothic One, Mochiy Pop One, Cormorant Garamond, IM Fell English SC, Bricolage Grotesque and DM Mono | SIL Open Font License 1.1 | `@expo-google-fonts` in the same folders |
 
 ## Source of the Debian packages
 

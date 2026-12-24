@@ -10,6 +10,7 @@
 !video/package.json
 !video/package-lock.json
 !video/anime
+!video/chronicle
 !video/cinema
 !video/index.html
 !video/scripts

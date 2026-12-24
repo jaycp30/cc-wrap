@@ -50,22 +50,25 @@ writeFileSync(to("generated/design.css"), `:root { ${Object.entries(printed(desi
 const round = (n) => Number(n.toFixed(4));
 
 // The films draw their own letters, so they need the outlines. The first font that has a letter is used.
+// A font can be limited to some letters, and can have OpenType features switched on.
 const FILM_FONTS = {
   cinema: ["big-shoulders/900Black/BigShoulders_900Black.ttf", "dela-gothic-one/400Regular/DelaGothicOne_400Regular.ttf"],
   anime: ["mochiy-pop-one/400Regular/MochiyPopOne_400Regular.ttf"],
+  chronicle: [["cormorant-garamond/700Bold/CormorantGaramond_700Bold.ttf", "0123456789.,", ["lnum"]], "im-fell-english-sc/400Regular/IMFellEnglishSC_400Regular.ttf", "mochiy-pop-one/400Regular/MochiyPopOne_400Regular.ttf"],
 };
 if (design.film) {
   const glyphs = {}, chars = new Set(Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join("") + "一二三四五六七八九十月" + JSON.stringify(stats));
-  for (const file of FILM_FONTS[design.film]) {
+  for (const [file, only, features] of FILM_FONTS[design.film].map((font) => [font].flat())) {
     const font = fontkit.openSync(at(FONTS, file)), em = font.unitsPerEm;
     for (const char of chars) {
       const code = char.codePointAt(0);
-      if (glyphs[char] || !font.hasGlyphForCodePoint(code)) continue;
-      const { advanceWidth, path } = font.glyphForCodePoint(code);
+      if (glyphs[char] || (only && !only.includes(char)) || !font.hasGlyphForCodePoint(code)) continue;
+      const { advanceWidth, path } = features ? font.layout(char, features).glyphs[0] : font.glyphForCodePoint(code);
       glyphs[char] = { width: round(advanceWidth / em), path: path.commands.map(({ command, args }) => [command, ...args.map((n) => round(n / em))]) };
     }
     copyFileSync(at(FONTS, file), to("vendor", basename(file)));
   }
+  if (design.film === "chronicle") copyFileSync(at(FONTS, "cormorant-garamond/700Bold_Italic/CormorantGaramond_700Bold_Italic.ttf"), to("vendor/CormorantGaramond_700Bold_Italic.ttf"));
   writeFileSync(to("generated/glyphs.js"), `window.GLYPHS = ${JSON.stringify(glyphs)};\n`);
 }
 
